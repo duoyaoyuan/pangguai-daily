@@ -2,6 +2,7 @@ name: pangguai-cloud-daily
 
 # 胖乖生活每日积分任务 · 云端自动执行（纯 HTTP，无手机依赖）
 # 部署方式：把本文件放到仓库 .github/workflows/pangguai-cloud-daily.yml
+# 触发：schedule 每日 00:12 UTC（08:12 CST）＋ push 到 main（代码更新/首次入库）＋ workflow_dispatch 手动
 # 仓库根目录需包含：cloud_daily.py / pangguai_api.py / points_task_runner.py / test_pangguai_live.py
 # 必需 Secret：PGSH_ACCOUNTS = "token1:Xiaomi;token2:HUAWEI"（单账号写 "token1:Xiaomi" 即可）
 # 可选 Secret：PG_TOKEN（单账号兜底）、PG_NOTIFY_WEBHOOK（失败通知，企业微信/钉钉机器人 Webhook）
@@ -11,6 +12,11 @@ on:
   schedule:
     # GitHub Actions 使用 UTC；00:12 UTC = 北京时间 08:12（避开整点拥堵，实际可能延迟 5-20 分钟）
     - cron: "12 0 * * *"
+  push:
+    # 首次推送 / 代码更新即跑一次（等价于手动 dispatch）；机器人回写 status/ 的提交不触发
+    branches: [main]
+    paths-ignore:
+      - "status/**"
   workflow_dispatch:
     inputs:
       dry_run:
