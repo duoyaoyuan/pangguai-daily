@@ -578,6 +578,8 @@ sudo chmod 600 /etc/pangguai.env
 |---|---|
 | 离线单元测试 `python -m unittest test_pangguai_live.py` | 10 项全 `OK`（约 1.5s） |
 | `cloud_daily.py` dry-run | `ok=true, mode="dry-run", accounts_ok=1, status="ok"`，退出码 0 |
+| `cloud_daily.py` 实跑（非 dry-run，2026-12-24 15:50） | `mode="run", ok=true, status="ok", integral_delta=0`，退出码 0；当日任务此前已全部完成，`runner={total:9, skipped_done:9, executed:0}`；`acw_tc=true`；`balance_before == balance_after == {integral:108, tokenCoin:9644, cumulateIntegral:52635}`；alipay：605 两条均已 done 跳过，`taskCode="9"`（看广告得积分）`task/completed` 返回 false；`cloud_state.json` 记录 `status=ok, integral_after=108` |
+| Git 本地仓库 | `git init -b main`，提交 `fa62fde`（15 文件）+ `928d531`（`.gitattributes` 强制 sh/py/yml/md 为 LF）；`pangguai_cookie.txt` / `cloud_state.json` / `cloud_result.json` / `*.apk` 均被 `.gitignore` 忽略，未入库 |
 | alipay 渠道 `task/list` | 返回 7 条任务（养小企鹅 605、猜价格 611、任务广告 611、看广告得积分 630、玩游戏 630、做任务赚积分 614 等） |
 | alipay `task/completed` 605「养小企鹅赚积分」 | 返回 true 并自动到账，`integral` 107 → 108 |
 | `bootstrap_acw_tc()` | 成功拿到 `acw_tc=...` 并合并进 Cookie |
