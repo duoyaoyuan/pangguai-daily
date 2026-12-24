@@ -35,6 +35,7 @@ import os
 import random
 import sys
 import time
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -77,6 +78,18 @@ def mask_token(token: str) -> str:
 
 def account_key(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()[:10]
+
+
+def probe_egress() -> str:
+    """诊断用：查询本次运行的公网出口 IP（仅 IP 文本，不含任何凭证）。"""
+    try:
+        req = urllib.request.Request(
+            "https://api.ipify.org?format=text", headers={"User-Agent": "curl/8"}
+        )
+        with pg._urlopen(req, 8.0) as resp:
+            return resp.read(64).decode("utf-8", errors="replace").strip()
+    except Exception as exc:  # noqa: BLE001
+        return f"probe_failed: {type(exc).__name__}"
 
 
 def parse_accounts(args: argparse.Namespace) -> List[Tuple[str, str]]:
@@ -231,7 +244,17 @@ def run_account(token: str, phone_brand: str, args: argparse.Namespace) -> Dict[
         log(f"[{key}] 登录态失效: {exc}")
         return entry
     except Exception as exc:  # noqa: BLE001
-        entry["error"] = f"初始化失败: {type(exc).__name__}: {exc}"
+        msg = f"初始化失败: {type(exc).__name__}: {exc}"
+        entry["error"] = msg
+        # 阿里云 WAF 对境外/数据中心 IP 返回 405 HTML 拦截页（含 data-spm），识别后给出可操作结论
+        if "405" in msg or "data-spm" in msg or "返回非 JSON" in msg:
+            entry["status"] = "waf_blocked"
+            entry["waf_blocked"] = True
+            entry["error"] = msg + (
+                " | 命中阿里云 WAF 出口 IP 拦截（典型于 GitHub Actions 境外 runner）；"
+                "修复：配置 Secret PG_PROXY_URL 指向国内出口代理，或改用国内节点（青龙面板/VPS/云函数），"
+                "详见 README_云端自动执行方案.md「境外 IP 与 WAF」章节"
+            )
         log(f"[{key}] 初始化失败: {exc}")
         return entry
 
@@ -381,6 +404,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         logger.error(summary["error"])
         _emit(summary, args.summary_out)
         return 2
+
+    # 出口诊断：便于区分「境外 IP 被 WAF 拦」与「token 失效 / 接口变更」
+    summary["proxy_configured"] = bool(pg.configured_proxy())
+    if os.environ.get("PG_DIAGNOSE_EGRESS", "").strip().lower() in ("1", "true", "yes"):
+        summary["egress_ip"] = probe_egress()
+        logger.info("本次出口 IP: %s（代理: %s）", summary["egress_ip"], summary["proxy_configured"])
 
     # 多账号默认串行 + 账号间随机抖动，避免同 IP 并发特征
     for idx, (token, brand) in enumerate(accounts):

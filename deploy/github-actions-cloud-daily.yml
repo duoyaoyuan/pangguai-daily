@@ -6,6 +6,8 @@ name: pangguai-cloud-daily
 # 仓库根目录需包含：cloud_daily.py / pangguai_api.py / points_task_runner.py / test_pangguai_live.py
 # 必需 Secret：PGSH_ACCOUNTS = "token1:Xiaomi;token2:HUAWEI"（单账号写 "token1:Xiaomi" 即可）
 # 可选 Secret：PG_TOKEN（单账号兜底）、PG_NOTIFY_WEBHOOK（失败通知，企业微信/钉钉机器人 Webhook）
+# 重要 Secret（境外 runner 必需）：PG_PROXY_URL = 国内出口 HTTP 代理，形如 http://host:port 或 http://user:pass@host:port
+#   userapi.qiekj.com 的阿里云 WAF 对 GitHub Actions 境外 IP 直接返回 405 拦截页；不配代理时任务会标记 waf_blocked。
 # 可选 Variable：PG_PHONE_BRAND（默认 Xiaomi）
 
 on:
@@ -69,11 +71,39 @@ jobs:
       - name: Offline self-test
         run: python -m unittest test_pangguai_live.py
 
+      # 出口预检：只打印「是否配置代理」和公网出口 IP，不打印代理 URL / 任何凭证
+      - name: Preflight network egress
+        env:
+          PG_PROXY_URL: ${{ secrets.PG_PROXY_URL }}
+        run: |
+          if [ -n "$PG_PROXY_URL" ]; then
+            echo "egress: via configured proxy (PG_PROXY_URL set)"
+          else
+            echo "egress: direct (GitHub Actions overseas IP, WAF 405 likely)"
+          fi
+          python - <<'PY'
+          import os, urllib.request
+          try:
+              req = urllib.request.Request("https://api.ipify.org?format=text", headers={"User-Agent": "curl/8"})
+              proxy = os.environ.get("PG_PROXY_URL", "").strip()
+              if proxy:
+                  import pangguai_api as pg
+                  with pg._urlopen(req, 8.0) as r:
+                      print("egress_ip:", r.read(64).decode("utf-8", "replace").strip())
+              else:
+                  with urllib.request.urlopen(req, timeout=8.0) as r:
+                      print("egress_ip:", r.read(64).decode("utf-8", "replace").strip())
+          except Exception as exc:
+              print("egress_ip: probe_failed:", type(exc).__name__)
+          PY
+
       - name: Run cloud_daily
         env:
           PgshAccounts: ${{ secrets.PGSH_ACCOUNTS }}
           PG_TOKEN: ${{ secrets.PG_TOKEN }}
           PG_PHONE_BRAND: ${{ vars.PG_PHONE_BRAND || 'Xiaomi' }}
+          PG_PROXY_URL: ${{ secrets.PG_PROXY_URL }}
+          PG_DIAGNOSE_EGRESS: "1"
         run: |
           EXTRA=""
           if [ "${{ inputs.dry_run }}" = "true" ]; then

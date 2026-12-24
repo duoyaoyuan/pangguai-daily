@@ -75,13 +75,49 @@ def task_type_name(task_type: int) -> str:
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 _NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+# 云端出口代理：GitHub Actions 的境外 IP 会被 userapi.qiekj.com 的阿里云 WAF 返回 405 拦截页，
+# 通过 PG_PROXY_URL / HTTPS_PROXY 把请求转到国内出口即可恢复；支持 user:pass@host:port 形式。
+_PROXY_ENV_KEYS = ("PG_PROXY_URL", "PG_HTTPS_PROXY", "HTTPS_PROXY", "https_proxy")
+_PROXY_OPENER_CACHE = None
+_PROXY_OPENER_KEY = ""
+
+
+def configured_proxy() -> str:
+    """返回显式配置的代理 URL（未配置返回空串）。"""
+    for key in _PROXY_ENV_KEYS:
+        value = (os.environ.get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _build_proxy_opener(proxy_url: str):
+    url = proxy_url if "://" in proxy_url else "http://" + proxy_url
+    parsed = urllib.parse.urlparse(url)
+    netloc = (parsed.hostname or "")
+    if parsed.port:
+        netloc += f":{parsed.port}"
+    clean = urllib.parse.urlunparse((parsed.scheme, netloc, parsed.path or "", "", "", ""))
+    handlers = [urllib.request.ProxyHandler({"http": clean, "https": clean})]
+    if parsed.username:
+        mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+        mgr.add_password(None, clean, parsed.username, parsed.password or "")
+        handlers.append(urllib.request.ProxyBasicAuthHandler(mgr))
+    return urllib.request.build_opener(*handlers)
 
 
 def _urlopen(req: urllib.request.Request, timeout: float):
-    """本机地址绕过系统代理（避免 Windows 代理探测拖慢本地测试/调试）。"""
+    """本机地址绕过代理；其余请求在配置 PG_PROXY_URL/HTTPS_PROXY 时走指定出口。"""
     host = (urllib.parse.urlparse(req.full_url).hostname or "").lower()
     if host in _LOCAL_HOSTS:
         return _NO_PROXY_OPENER.open(req, timeout=timeout)
+    proxy = configured_proxy()
+    if proxy:
+        global _PROXY_OPENER_CACHE, _PROXY_OPENER_KEY
+        if _PROXY_OPENER_CACHE is None or _PROXY_OPENER_KEY != proxy:
+            _PROXY_OPENER_CACHE = _build_proxy_opener(proxy)
+            _PROXY_OPENER_KEY = proxy
+        return _PROXY_OPENER_CACHE.open(req, timeout=timeout)
     return urllib.request.urlopen(req, timeout=timeout)
 
 

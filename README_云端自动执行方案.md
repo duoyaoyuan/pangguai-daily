@@ -241,6 +241,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 | 名称 | 类型 | 值 |
 |---|---|---|
 | `PGSH_ACCOUNTS` | Secret | `token1:Xiaomi`（多账号 `token1:Xiaomi;token2:HUAWEI`，半角 `;` 分隔） |
+| `PG_PROXY_URL` | Secret（**境外 runner 必需**） | 国内出口 HTTP 代理 `http://host:port` 或 `http://user:pass@host:port`；不配会被 WAF 405 拦截（见 §10.1） |
 | `PG_TOKEN` | Secret（可选） | 单账号兜底，不设 `PGSH_ACCOUNTS` 时读它 |
 | `PG_NOTIFY_WEBHOOK` | Secret（可选） | 失败通知的群机器人 Webhook（企业微信/钉钉文本消息格式） |
 | `PG_PHONE_BRAND` | Variable（可选） | 默认 `Xiaomi` |
@@ -250,6 +251,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 - 把 `deploy/gitignore.example` 内容并入 `.gitignore`，**不要把 `pangguai_cookie.txt` / `cloud_state.json` 提交进仓库**。
 - 状态跨次持久化用 `actions/cache/restore` + `actions/cache/save`，key 为 `pangguai-state-<run_id>`，`restore-keys: pangguai-state-` 取最近一份。
 - workflow 末尾会把 `cloud_result.json` / `cloud_state.json` 复制到 `status/latest.json` / `status/state.json` 并以 `github-actions[bot]` 提交回仓库（`[skip ci]`，`permissions: contents: write`），这样不依赖 Actions API 也能直接看最近一次运行结果；内容只含 masked token 与账号 hash，可安全提交。
+- **境外出口 IP 会被 WAF 拦（实测）**：托管 runner 的 Azure 机房 IP 请求 `/user/info` 直接返回 HTTP 405 + `data-spm` 阿里 WAF 页，且 `/slot/get` 不下发 `acw_tc`。必须配 `PG_PROXY_URL` 把出口切到国内，或改用青龙/VPS/云函数（详见 §10.1）。workflow 的 `Preflight network egress` 步只打印出口 IP 与「是否配置代理」，不打印代理地址。
 - **GitHub 会在仓库 60 天无活动后自动停用 scheduled workflow**（会发邮件提醒），需保持仓库有提交或定期手动触发；也可换成青龙/VPS 规避。
 - 免费额度：public 仓库不限；private 仓库每月 2000 分钟，单次运行约 1–3 分钟，远够用。
 - 运行日志里的 token 已被 `mask_token` 处理为 `前6...后4`，但仍建议仓库保持 private。
@@ -493,7 +495,7 @@ git push -u origin main
 ```
 
 然后在 GitHub 仓库页面：
-1. **Settings → Secrets and variables → Actions → New repository secret**：`PGSH_ACCOUNTS` = `token1:Xiaomi`（多账号用 `;` 分隔）。
+1. **Settings → Secrets and variables → Actions → New repository secret**：`PGSH_ACCOUNTS` = `token1:Xiaomi`（多账号用 `;` 分隔）；**再加 `PG_PROXY_URL`** = 国内出口 HTTP 代理（境外 runner 不配必失败，见 §10.1）。
 2. （可选）`PG_NOTIFY_WEBHOOK`；**Variables** 加 `PG_PHONE_BRAND`。
 3. **Actions → pangguai-cloud-daily → Run workflow**，`dry_run=true` 先跑一次只读巡检；看日志与 artifact `cloud_result.json` 的 `status/balance_before/inspect`。
 4. 再 `Run workflow` 一次 `dry_run=false` 实跑，核对 `integral_delta`（当天还没做过任务时应 >0）。
@@ -557,7 +559,7 @@ sudo chmod 600 /etc/pangguai.env
 | 2 | **仓库 60 天无活动自动停用 schedule** | 定时悄无声息停掉 | 保持提交活动，或每 50 天手动 dispatch 一次；或改用青龙/VPS |
 | 3 | Secret 名称不允许小写点号等，且 Linux 环境变量**大小写敏感** | 写成 `PGSHACCOUNTS` 读不到 | GitHub Secret 用 `PGSH_ACCOUNTS`，workflow 里映射 `PgshAccounts: ${{ secrets.PGSH_ACCOUNTS }}`；青龙/VPS 必须精确写 `PgshAccounts`（或改用 `--accounts`） |
 | 4 | 把 token 提交进仓库 / 打进日志 | 凭证泄露 | `.gitignore` 排除 `pangguai_cookie*.txt`；日志只打 `前6...后4`；仓库用 private；`cloud_result.json` 不含 token 明文 |
-| 5 | **Actions runner 出口是 Azure 机房 IP** | 可能比家庭宽带更易触发风控 | 云端只跑保守参数（默认配置、不 `--all-types`、不 `--try-ad`）；发现 `captcha_blocked` 增多则迁到家庭宽带 VPS/软路由或青龙 |
+| 5 | **Actions runner 出口是 Azure 机房 IP（已实测被 WAF 拒）** | `/user/info` 返回 405 WAF 页，整次运行 `waf_blocked`，不是风控「概率」而是确定性拦截 | 配置 Secret `PG_PROXY_URL` 走国内出口代理；或改青龙/VPS/云函数（§10.1）。代码层不绕过、不伪造 |
 | 6 | 多账号并发 | 同 IP 并发特征、易关联 | `cloud_daily.py` 强制串行 + 5–15s 抖动；账号多时拆多个错峰任务而非并发 |
 | 7 | 风控/人机验证 | 硬闯会升级封控 | `captcha-retries` 默认 2 轮（65–125s），仍失败就放弃本账号；绝不接码/绕验证码 |
 | 8 | **token 过期**（无自动续期） | 某天起所有账号 `auth_expired` | 退出码 1 + 通知；人工 `pangguai_login.py` 短信登录 → 更新 Secret，约 1 分钟恢复 |
@@ -591,6 +593,64 @@ sudo chmod 600 /etc/pangguai.env
 | 安卓渠道任务（`--all-types` 当天） | `task/completed` 成功 4 项：发帖送硬币(644) +1 硬币、0.1元领大牌猫粮(605) +2、进群领200积分(605) +1、低价抢 iPhone 17PM(605) +2 |
 | 638 看视频（真机手工） | 5/5 完成，每次 +4，`dailyEarnIntegral` 7 → 27/30 |
 | 不可接口完成（记录在案） | 638/637 需广告 SSV；642/623/627/643 `task/completed=false`；604 部分 HTTP 405（阿里 WAF 页）；4 银联需 SDK；1 活动页不可 |
+| GitHub Actions 首次运行（run #1，2026-12-24 16:34 CST） | `failed`，20s；离线自测通过，`Run cloud_daily` 步 exit 1；写回 `status/latest.json` 显示 `status=error, acw_tc=false, ok=false`，错误 `/user/info 返回非 JSON（HTTP 405）` 带 `data-spm`（阿里 WAF 页）；artifact `pangguai-cloud-result-51546624677`（846 B）已生成。详见 §10.1 |
+
+### 10.1 首次云端运行实测：境外 IP 被 WAF 拦截与修复
+
+**运行事实（已从 Actions 页面与仓库 API 双向核对）**
+
+| 项 | 值 |
+|---|---|
+| 仓库 | `duoyaoyuan/pangguai-daily`（public），`main` |
+| 触发 | `on.push` → commit `b66c341`（2026-12-24 08:34 UTC / 16:34 CST） |
+| Workflow run | `#1` / `51546624677`，`Status Failure`，总时长 20s，job `daily` 12s |
+| 失败步骤 | `Run cloud_daily`（step 6:44，`Process completed with exit code 1`） |
+| 离线自测 | `python -m unittest test_pangguai_live.py` 通过（12s job 内完成） |
+| Artifact | `pangguai-cloud-result-51546624677`，846 Bytes，digest `sha256:d2aed79e…eb3`；内含 `cloud_result.json` + `cloud_state.json` |
+| 状态回写 | `status/latest.json`（710 B）与 `status/state.json`（223 B）由 `github-actions[bot]` 提交（commit `94819c7`），内容脱敏 |
+| 警告（无害） | `Node.js 20 is deprecated`：checkout/setup-python/cache/upload-artifact 被强制运行在 Node 24 |
+
+`status/latest.json` 关键内容：
+
+```json
+{
+  "ok": false, "mode": "run", "generated_at": "2026-12-24T16:34:17+08:00",
+  "accounts_total": 1, "accounts_ok": 0, "accounts_failed": 1,
+  "accounts": [{
+    "account": "9b8ec6869d", "token_masked": "dc9373...7a21",
+    "phone_brand": "Xiaomi", "status": "error", "ok": false, "acw_tc": false,
+    "error": "初始化失败: PangguaiNetworkError: /user/info 返回非 JSON（HTTP 405）: '<!doctypehtml>...data-spm...<title>405</title>...'"
+  }]
+}
+```
+
+**根因判定**
+
+1. 同一份代码、同一个 token、同一套签名（`cloud_daily.py` 实跑 15:50 本机成功 `ok=true`），换到 GitHub Actions 托管 runner 后 `/user/info` 直接返回 **HTTP 405 + 带 `data-spm` 的阿里云 WAF 拦截页**，不是 JSON、不是 `code==2`。
+2. `acw_tc=false`：`bootstrap_acw_tc()` 先调 `/slot/get`，WAF 对该出口不下发 `Set-Cookie: acw_tc`，说明在会话建立阶段就被按来源拒绝。
+3. 因此是**地域/出口 IP 层面的 WAF 策略**（境外数据中心 IP），不是签名、版本号、token 或请求头问题；也不属于 `isCaptcha` 人机验证（那会返回 JSON，能走 65–125s 退避）。
+4. 结论：GitHub Actions 托管 runner 不能直连该域名；必须换出口或换载体。
+
+**已落地的代码级修复（本轮）**
+
+| 改动 | 文件 | 效果 |
+|---|---|---|
+| `configured_proxy()` / `_build_proxy_opener()` / `_urlopen` 代理分支 | `pangguai_api.py` | 支持 `PG_PROXY_URL`（或 `HTTPS_PROXY`）指定国内出口，兼容 `http://user:pass@host:port` 的 Basic 认证；本机回环地址仍绕过代理，离线测试不受影响 |
+| `status="waf_blocked"` + `waf_blocked=true` + 可操作错误提示 | `cloud_daily.py` | 405 / `data-spm` / 非 JSON 初始化失败被单独标记，不再笼统报 `error` |
+| `proxy_configured`、可选 `egress_ip`（`PG_DIAGNOSE_EGRESS=1`）、`probe_egress()` | `cloud_daily.py` | 汇总 JSON 直接给出「是否走代理」「出口 IP」，便于区分 WAF 拦截与 token 失效 |
+| `Preflight network egress` 步 + `PG_PROXY_URL` / `PG_DIAGNOSE_EGRESS` 注入 | `deploy/github-actions-cloud-daily.yml` | 运行前打印出口 IP 与代理配置状态，不打印代理 URL 或凭证 |
+
+**三条合规落地路径（按改动量排序）**
+
+| 路径 | 需要你做的 | 验证标准 |
+|---|---|---|
+| A. 出口代理（推荐） | 在仓库 Settings 新增 Secret `PG_PROXY_URL`，值为国内 HTTP 代理 | 下次运行 `Preflight` 显示 `via configured proxy` 且 `egress_ip` 为国内 IP；`status/latest.json` 中 `proxy_configured=true`、`status=ok`、`acw_tc=true`、`balance_before.integral` 有值 |
+| B. 青龙面板 | 按 §7.2 部署 `deploy/qinglong_cloud_daily.sh`，环境变量 `PgshAccounts` | 面板日志出现 `status=ok`；本机国内 IP 已验证可直连，无需代理 |
+| C. 国内 VPS / 云函数 | 按 §7.3 / §4.4 部署 | `cloud_result.json` 的 `ok=true` |
+
+路径 A 只需一个 Secret，workflow 与代码已就绪；B/C 完全不需要改动代码。无论哪条，`status/latest.json` 都是统一的结果核对入口，artifact 仍由 `actions/upload-artifact@v4` 保留 14 天。
+
+**不做的事**：不伪造广告回调/SSV，不绕过验证码，不用代理池轮询规避 WAF 频率策略；代理只用于把合法请求的出口放回国内正常网络环境。
 
 ---
 
