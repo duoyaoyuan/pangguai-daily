@@ -1,6 +1,6 @@
 {
   "ok": false,
-  "generated_at": "2026-12-24T16:59:51+08:00",
+  "generated_at": "2026-12-24T17:09:42+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 0,
@@ -10,7 +10,7 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-24T16:59:52+08:00",
+      "started_at": "2026-12-24T17:09:42+08:00",
       "status": "waf_blocked",
       "ok": false,
       "acw_tc": false,
@@ -21,5 +21,5 @@
   "proxy_configured": false,
   "proxy_source": "none",
   "proxy_masked": "",
-  "egress_ip": "172.171.7.114"
+  "egress_ip": "51.57.153.102"
 }
