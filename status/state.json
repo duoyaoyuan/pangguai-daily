@@ -1,8 +1,8 @@
 {
-  "last_run": "2026-12-24T16:48:34+08:00",
+  "last_run": "2026-12-24T16:59:51+08:00",
   "accounts": {
     "9b8ec6869d": {
-      "last_run": "2026-12-24T16:48:35+08:00",
+      "last_run": "2026-12-24T16:59:52+08:00",
       "status": "waf_blocked",
       "integral_delta": null,
       "integral_after": null
