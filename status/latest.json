@@ -1,6 +1,6 @@
 {
   "ok": false,
-  "generated_at": "2026-12-24T16:34:17+08:00",
+  "generated_at": "2026-12-24T16:45:38+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 0,
@@ -10,11 +10,14 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-24T16:34:17+08:00",
-      "status": "error",
+      "started_at": "2026-12-24T16:45:38+08:00",
+      "status": "waf_blocked",
       "ok": false,
       "acw_tc": false,
-      "error": "初始化失败: PangguaiNetworkError: /user/info 返回非 JSON（HTTP 405）: '<!doctypehtml><html lang=\"zh-cn\"><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\"content=\"IE=edge,chrome=1\"><meta name=\"data-spm\"content=\"a3c0e\"><title>405</title><style>a,body,div,h2,html,p{m'"
+      "error": "初始化失败: PangguaiNetworkError: /user/info 返回非 JSON（HTTP 405）: '<!doctypehtml><html lang=\"zh-cn\"><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\"content=\"IE=edge,chrome=1\"><meta name=\"data-spm\"content=\"a3c0e\"><title>405</title><style>a,body,div,h2,html,p{m' | 命中阿里云 WAF 出口 IP 拦截（典型于 GitHub Actions 境外 runner）；修复：配置 Secret PG_PROXY_URL 指向国内出口代理，或改用国内节点（青龙面板/VPS/云函数），详见 README_云端自动执行方案.md「境外 IP 与 WAF」章节",
+      "waf_blocked": true
     }
-  ]
+  ],
+  "proxy_configured": false,
+  "egress_ip": "4.242.28.23"
 }
