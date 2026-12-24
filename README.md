@@ -27,6 +27,8 @@
 
 > **已实测验证**：用熊猫代理 `glip` API 提取的国内节点 + 账密，走 `PG_PROXY_API_URL` 代码路径请求胖乖接口全部成功（出口变为代理国内 IP、拿到 `acw_tc`、`user/info` 正常返回、积分/任务列表正常）。详见方案文档 §10.2。
 
+> 触发验证说明：推送非 `status/` 目录的文件改动即可触发一次云端实跑；空提交会被 `paths-ignore` 跳过。
+
 ## 境外 IP 与 WAF（实测）
 
 `userapi.qiekj.com` 前挂阿里云 WAF。GitHub Actions 托管 runner 的出口是美国/境外数据中心 IP，实测 `/slot/get` 不发 `acw_tc` 且 `/user/info` 直接返回 **HTTP 405 + 带 `data-spm` 的 WAF 拦截页**（`status` 标记为 `waf_blocked`）。本机国内家宽 IP 的同一份代码实跑正常（`ok=true`）。
