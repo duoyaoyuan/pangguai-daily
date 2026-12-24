@@ -1,7 +1,7 @@
 # 胖乖生活每日积分任务 · 云端自动执行完整方案
 
-> 版本：v1（2026-12-24）
-> 适用代码：`D:\项目组\胖乖生活\`（`pangguai_api.py` / `points_task_runner.py` / `pangguai_login.py` / `cloud_daily.py`）
+> 版本：v1（2026-12-24）  
+> 适用代码：`D:\项目组\胖乖生活\`（`pangguai_api.py` / `points_task_runner.py` / `pangguai_login.py` / `cloud_daily.py`）  
 > 参考仓库：<https://github.com/Illustar0/PgshAutoHelper>（已 clone 到 `C:\Users\付硕\WorkBuddy\2026-12-24-13-50-37\PgshAutoHelper\` 逐行研究，只有 1 个 commit `9d71aa0`，唯一代码文件 `src/helper.py` 248 行）
 
 ---
@@ -19,14 +19,14 @@
 
 ### 1.1 现有三层资产
 
-| 文件 | 职责 | 是否依赖手机 |
-|---|---|---|
-| `pangguai_api.py` | 协议层：签名（android_app / alipay）、Cookie 解析、`PangguaiClient` 各接口封装、`bootstrap_acw_tc()`、`balance()`、`with_channel()` | 否 |
-| `points_task_runner.py` | 执行层：`PangguaiAdapter`（签到 → `task/list` 合并 `supportPosition=4/1` 去重 → 按 `taskType` 策略 `task/completed` → `getTaskReward` → 回查验证）+ `Runner`（令牌桶 `TokenBucket` + 重试 `RetryPolicy`） | 否 |
-| `pangguai_login.py` | 凭证层：短信登录换 token（`common/isNeedCaptcha` → `common/sms/sendCode` → `user/reg`），写 `pangguai_cookie.txt` | 否（需要人收短信） |
-| `cloud_daily.py` | **云端编排层（本轮新增）**：账号来源解析（兼容青龙 `PgshAccounts`）、`acw_tc` 引导、风控轮询、调用上述执行层、alipay 渠道任务、前后余额对账、JSON 汇总、退出码 | 否 |
-| `test_pangguai_live.py` | 本地回环假服务端 19 项离线测试（含代理 API 解析、HTTP CONNECT 主动认证、SOCKS5 隧道、自动换 IP 重试） | 否 |
-| 真机 adb 手工流程（看图操作） | 638 看视频任务：`uiautomator dump` 找按钮 → `input tap` → 等倒计时 → 关广告 | **是** |
+| 文件                      | 职责                                                                                                                                                                              | 是否依赖手机    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `pangguai_api.py`       | 协议层：签名（android_app / alipay）、Cookie 解析、`PangguaiClient` 各接口封装、`bootstrap_acw_tc()`、`balance()`、`with_channel()`                                                                 | 否         |
+| `points_task_runner.py` | 执行层：`PangguaiAdapter`（签到 → `task/list` 合并 `supportPosition=4/1` 去重 → 按 `taskType` 策略 `task/completed` → `getTaskReward` → 回查验证）+ `Runner`（令牌桶 `TokenBucket` + 重试 `RetryPolicy`） | 否         |
+| `pangguai_login.py`     | 凭证层：短信登录换 token（`common/isNeedCaptcha` → `common/sms/sendCode` → `user/reg`），写 `pangguai_cookie.txt`                                                                            | 否（需要人收短信） |
+| `cloud_daily.py`        | **云端编排层（本轮新增）**：账号来源解析（兼容青龙 `PgshAccounts`）、`acw_tc` 引导、风控轮询、调用上述执行层、alipay 渠道任务、前后余额对账、JSON 汇总、退出码                                                                             | 否         |
+| `test_pangguai_live.py` | 本地回环假服务端 19 项离线测试（含代理 API 解析、HTTP CONNECT 主动认证、SOCKS5 隧道、自动换 IP 重试）                                                                                                             | 否         |
+| 真机 adb 手工流程（看图操作）       | 638 看视频任务：`uiautomator dump` 找按钮 → `input tap` → 等倒计时 → 关广告                                                                                                                     | **是**     |
 
 ### 1.2 现有流程的手机依赖点
 
@@ -35,13 +35,13 @@
 
 ### 1.3 改造目标
 
-| 目标 | 衡量标准 |
-|---|---|
-| 去手机化 | 签到、常规任务、alipay 渠道任务 100% 纯 HTTP 完成 |
-| 零成本 / 低运维 | 免费 GitHub Actions 或已有青龙面板，无需常开 PC |
-| 可观测 | 每次运行产出 `cloud_result.json`（积分前后对比、每账号状态、错误原因）+ 退出码 |
-| 抗风控 | 单账号串行、令牌桶限速、`isCaptcha` 65–125s 退避、账号间 5–15s 抖动 |
-| 可迁移 | 环境变量 / CLI / 输出 schema 与本地 `points_task_runner.py` 兼容，随时回退 |
+| 目标        | 衡量标准                                                       |
+| --------- | ---------------------------------------------------------- |
+| 去手机化      | 签到、常规任务、alipay 渠道任务 100% 纯 HTTP 完成                         |
+| 零成本 / 低运维 | 免费 GitHub Actions 或已有青龙面板，无需常开 PC                          |
+| 可观测       | 每次运行产出 `cloud_result.json`（积分前后对比、每账号状态、错误原因）+ 退出码         |
+| 抗风控       | 单账号串行、令牌桶限速、`isCaptcha` 65–125s 退避、账号间 5–15s 抖动            |
+| 可迁移       | 环境变量 / CLI / 输出 schema 与本地 `points_task_runner.py` 兼容，随时回退 |
 
 ---
 
@@ -49,33 +49,33 @@
 
 ### 2.1 仓库概况
 
-| 项 | 内容 |
-|---|---|
-| 结构 | `README.md`、`pyproject.toml`、`src/helper.py`（248 行，唯一代码文件）、`uv.lock` |
-| 运行方式 | `uv sync && uv run src/helper.py`，或青龙面板把 `PgshAccounts` 写入环境变量后直接跑 |
-| 依赖 | `httpx>=0.28.1`、`loguru>=0.7.3`，`requires-python >=3.13` |
-| 提交历史 | 仅 1 个 commit（`docs: add README.md`），**无 LICENSE 文件、无测试** |
-| 定位 | 青龙面板脚本：多账号并发签到 + 跑白名单任务 + 小程序任务，日志输出到 stderr |
+| 项    | 内容                                                                   |
+| ---- | -------------------------------------------------------------------- |
+| 结构   | `README.md`、`pyproject.toml`、`src/helper.py`（248 行，唯一代码文件）、`uv.lock` |
+| 运行方式 | `uv sync && uv run src/helper.py`，或青龙面板把 `PgshAccounts` 写入环境变量后直接跑   |
+| 依赖   | `httpx>=0.28.1`、`loguru>=0.7.3`，`requires-python >=3.13`             |
+| 提交历史 | 仅 1 个 commit（`docs: add README.md`），**无 LICENSE 文件、无测试**             |
+| 定位   | 青龙面板脚本：多账号并发签到 + 跑白名单任务 + 小程序任务，日志输出到 stderr                         |
 
 ### 2.2 `src/helper.py` 逐段拆解
 
-| 行号 | 内容 | 说明 |
-|---|---|---|
-| 14–16 | `APP_VERSION="1.82.1"`、`APP_SECRET`、`ALIPAY_APP_SECRET` | 两个渠道的签名密钥；**版本号停留在 1.82.1，当前 App 是 1.153.0** |
-| 17–31 | `TASKS` 白名单（6 个 UUID 码 + `"7" "5" "2"` 共 9 个）、`ALIPAY_TASKS=["9"]` | 按 `taskCode` 硬编码白名单，任务轮换即失效 |
-| 34–47 | `class PgAccount`：`httpx.AsyncClient(base_url="https://userapi.qiekj.com", event_hooks={"request":[self._request_hook]})`；`create()` 先 `_get_acw_tc()` | 用 request hook 统一注入请求头，设计干净 |
-| 49–67 | `get_sign(url, ts, channel)`：`android_app` 为 `sha256("appSecret=..&channel=android_app&timestamp=..&token=..&version=..&<path>")`；`alipay` 为 `sha256("appSecret=<ALIPAY_APP_SECRET>&channel=alipay&timestamp=..&token=..&<path>")`（**无 version**） | 与我们从 APK 反编译的结果一致；alipay 密钥是我们此前没掌握的，本次直接复用该常量 |
-| 69–72 | `get_balance()` → `POST /user/balance` 取 `data` | 返回 `integral` / `tokenCoin` / `cumulateIntegral` |
-| 74–77 | `_get_acw_tc()` → `POST /slot/get`，`slotKey=android_open_screen_1_35_0`，从 `Set-Cookie` 取 `acw_tc` | 引导阿里 WAF 会话 Cookie，降低 405/拦截概率 |
-| 79–97 | `_request_hook`：`User-Agent: okhttp/4.12.0`、`Accept-Encoding: gzip`、`Version`、`phoneBrand`、`Authorization: <token>`、`timestamp`、`sign`、`channel`；alipay 时 `pop` 掉 `Version`/`phoneBrand` | 渠道切换靠 `request.extensions["channel"]` |
-| 99–109 | `complete_task(task_code, channel)` → `POST /task/completed`，判 `code==0 and data==True` | **只调 completed，不调 `getTaskReward`** |
-| 111–115 | `is_capcha()` → `POST /integralCaptcha/isCaptcha`，`if _response is None: raise ValueError` | **判断永不成立**（httpx 返回 Response 对象，不是 None），风控检测实际失效 |
-| 117–122 | `get_task_list(channel)` → `task/list` 取 `data["items"]` | 只传 `token`，依赖账号默认入口 |
-| 124–127 | `checkin()` → `POST /signin/doUserSignIn`，`activityId="600001"` 硬编码 | 我们实测当前活动 id 是 `900001`（从 `signin/signInAcList` 动态取） |
-| 129–135 | `get_user_name()` → `/user/info` | 仅用于日志标识 |
-| 138–225 | `helper(token, phone_brand)` 主流程：`create` → `get_user_name` → `get_balance` → 签到前 `isCaptcha` 重试（3 次 × 65–125s）→ `sleep(random())` → `checkin` → 安卓任务遍历白名单 → `for num in range(1, dailyTaskLimit - completedFreq)` 循环，每次先 `isCaptcha` 再 `sleep(45,55)` → `complete_task` → `sleep(35,95)` → 等 65–125s → alipay 渠道任务同构循环 → 结束查 `get_balance` | 全流程串行，但**空转等待极长**：单个任务前后最多 150s，5 次任务的账号要 10 分钟以上 |
-| 227–235 | `main()`：`try: QLAPI.getEnvs({"searchValue":"PgshAccounts"})["data"][0]["value"].split(";") except NameError: PGSH_ACCOUNTS.split(";")`；`asyncio.gather` **并发**跑所有账号 | 依赖青龙注入全局 `QLAPI`（没有 `import ql`）；并发无节流；`helper(*account.split(":"))` 要求严格两段 |
-| 238–248 | loguru 输出到 stderr，格式里带 `{extra[username]}` | 青龙日志直接可读 |
+| 行号      | 内容                                                                                                                                                                                                                                                                                                                                          | 说明                                                                          |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 14–16   | `APP_VERSION="1.82.1"`、`APP_SECRET`、`ALIPAY_APP_SECRET`                                                                                                                                                                                                                                                                                     | 两个渠道的签名密钥；**版本号停留在 1.82.1，当前 App 是 1.153.0**                                |
+| 17–31   | `TASKS` 白名单（6 个 UUID 码 + `"7" "5" "2"` 共 9 个）、`ALIPAY_TASKS=["9"]`                                                                                                                                                                                                                                                                          | 按 `taskCode` 硬编码白名单，任务轮换即失效                                                 |
+| 34–47   | `class PgAccount`：`httpx.AsyncClient(base_url="https://userapi.qiekj.com", event_hooks={"request":[self._request_hook]})`；`create()` 先 `_get_acw_tc()`                                                                                                                                                                                      | 用 request hook 统一注入请求头，设计干净                                                 |
+| 49–67   | `get_sign(url, ts, channel)`：`android_app` 为 `sha256("appSecret=..&channel=android_app&timestamp=..&token=..&version=..&<path>")`；`alipay` 为 `sha256("appSecret=<ALIPAY_APP_SECRET>&channel=alipay&timestamp=..&token=..&<path>")`（**无 version**）                                                                                           | 与我们从 APK 反编译的结果一致；alipay 密钥是我们此前没掌握的，本次直接复用该常量                              |
+| 69–72   | `get_balance()` → `POST /user/balance` 取 `data`                                                                                                                                                                                                                                                                                             | 返回 `integral` / `tokenCoin` / `cumulateIntegral`                            |
+| 74–77   | `_get_acw_tc()` → `POST /slot/get`，`slotKey=android_open_screen_1_35_0`，从 `Set-Cookie` 取 `acw_tc`                                                                                                                                                                                                                                           | 引导阿里 WAF 会话 Cookie，降低 405/拦截概率                                              |
+| 79–97   | `_request_hook`：`User-Agent: okhttp/4.12.0`、`Accept-Encoding: gzip`、`Version`、`phoneBrand`、`Authorization: <token>`、`timestamp`、`sign`、`channel`；alipay 时 `pop` 掉 `Version`/`phoneBrand`                                                                                                                                                    | 渠道切换靠 `request.extensions["channel"]`                                       |
+| 99–109  | `complete_task(task_code, channel)` → `POST /task/completed`，判 `code==0 and data==True`                                                                                                                                                                                                                                                     | **只调 completed，不调 `getTaskReward`**                                         |
+| 111–115 | `is_capcha()` → `POST /integralCaptcha/isCaptcha`，`if _response is None: raise ValueError`                                                                                                                                                                                                                                                  | **判断永不成立**（httpx 返回 Response 对象，不是 None），风控检测实际失效                           |
+| 117–122 | `get_task_list(channel)` → `task/list` 取 `data["items"]`                                                                                                                                                                                                                                                                                    | 只传 `token`，依赖账号默认入口                                                         |
+| 124–127 | `checkin()` → `POST /signin/doUserSignIn`，`activityId="600001"` 硬编码                                                                                                                                                                                                                                                                         | 我们实测当前活动 id 是 `900001`（从 `signin/signInAcList` 动态取）                         |
+| 129–135 | `get_user_name()` → `/user/info`                                                                                                                                                                                                                                                                                                            | 仅用于日志标识                                                                     |
+| 138–225 | `helper(token, phone_brand)` 主流程：`create` → `get_user_name` → `get_balance` → 签到前 `isCaptcha` 重试（3 次 × 65–125s）→ `sleep(random())` → `checkin` → 安卓任务遍历白名单 → `for num in range(1, dailyTaskLimit - completedFreq)` 循环，每次先 `isCaptcha` 再 `sleep(45,55)` → `complete_task` → `sleep(35,95)` → 等 65–125s → alipay 渠道任务同构循环 → 结束查 `get_balance` | 全流程串行，但**空转等待极长**：单个任务前后最多 150s，5 次任务的账号要 10 分钟以上                           |
+| 227–235 | `main()`：`try: QLAPI.getEnvs({"searchValue":"PgshAccounts"})["data"][0]["value"].split(";") except NameError: PGSH_ACCOUNTS.split(";")`；`asyncio.gather` **并发**跑所有账号                                                                                                                                                                        | 依赖青龙注入全局 `QLAPI`（没有 `import ql`）；并发无节流；`helper(*account.split(":"))` 要求严格两段 |
+| 238–248 | loguru 输出到 stderr，格式里带 `{extra[username]}`                                                                                                                                                                                                                                                                                                  | 青龙日志直接可读                                                                    |
 
 ### 2.3 它的云端运行模型（青龙）
 
@@ -98,48 +98,49 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 
 ### 2.4 可复用部分清单
 
-| # | 可复用项 | 仓库位置 | 我们在 `cloud_daily.py` / `pangguai_api.py` 中的落地 | 状态 |
-|---|---|---|---|---|
-| 1 | **alipay 渠道签名算法与密钥**：`ALIPAY_APP_SECRET`、签名串不含 `version`、`channel=alipay`、`User-Agent: okhttp/4.12.0`、去掉 `Version`/`phoneBrand` | `helper.py:16, 61–64, 86–92` | `pangguai_api.py`：新增 `ALIPAY_APP_SECRET`、`ALIPAY_CHANNEL`，`header_sign(..., channel)` 分支，`PangguaiClient(channel=...)`、`with_channel("alipay")` | ✅ 已复用（常量级复用，代码自行实现） |
-| 2 | **`/slot/get` 引导 `acw_tc`**：`slotKey=android_open_screen_1_35_0` | `helper.py:74–77` | `pangguai_api.py` 新增 `bootstrap_acw_tc()`：POST 后从 `Set-Cookie` 提取 `acw_tc=...` 合并进 `Cookie` 头；`cloud_daily.run_account()` 第一步调用 | ✅ 已复用并显式落 header |
-| 3 | **`isCaptcha` 风控探测 + 65–125s 退避** | `helper.py:149–158, 174–183` | `cloud_daily.wait_if_captcha()`：解析响应布尔值；可配重试次数；仍被风控则该账号标记 `captcha_blocked` 跳过，而不是硬闯 | ✅ 思路复用、实现修正（其 `_response is None` 永不触发） |
-| 4 | **`user/balance` 前后对账** | `helper.py:145–147, 223–224` | `pangguai_api.balance()`；`cloud_daily` 记录 `balance_before` / `balance_after` / `integral_delta`，产出可核验的收益数字 | ✅ 已复用并增强 |
-| 5 | **多账号格式 `token:phoneBrand;token:phoneBrand` 与青龙环境变量名 `PgshAccounts`** | `README.md`、`helper.py:229–233` | `cloud_daily.parse_accounts()` 兼容 `PgshAccounts` / `PG_ACCOUNTS` / `PG_TOKEN` / `PG_COOKIE` / `--token` / `--cookie-file`，优先级明确 | ✅ 已兼容 |
-| 6 | **按任务条件过滤（未完成 + 频次配额）再循环提交** | `helper.py:167–172` | `alipay_tasks()` 按 `completedStatus`/`completedFreq`/`dailyTaskLimit` 判完成态；安卓侧由 `PangguaiAdapter` + `Runner` 的 `max_repeat` 负责 | ✅ 思路复用 |
-| 7 | **用 request hook / 统一签名层抽象请求头** | `helper.py:79–97` | `PangguaiClient._headers()` 统一生成全部请求头，调用方不碰签名细节 | ✅ 思路复用 |
-| 8 | **loguru 分账号日志绑定** | `helper.py:142–143` | 我们用标准库 `logging`，日志行带 `[<账号 hash 前 10 位>]`，token 只打 `前6...后4` | ✅ 等价替代（不引入第三方依赖） |
+| # | 可复用项                                                                                                                            | 仓库位置                            | 我们在 `cloud_daily.py` / `pangguai_api.py` 中的落地                                                                                                   | 状态                                      |
+| - | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1 | **alipay 渠道签名算法与密钥**：`ALIPAY_APP_SECRET`、签名串不含 `version`、`channel=alipay`、`User-Agent: okhttp/4.12.0`、去掉 `Version`/`phoneBrand` | `helper.py:16, 61–64, 86–92`    | `pangguai_api.py`：新增 `ALIPAY_APP_SECRET`、`ALIPAY_CHANNEL`，`header_sign(..., channel)` 分支，`PangguaiClient(channel=...)`、`with_channel("alipay")` | ✅ 已复用（常量级复用，代码自行实现）                     |
+| 2 | **`/slot/get` 引导 `acw_tc`**：`slotKey=android_open_screen_1_35_0`                                                                | `helper.py:74–77`               | `pangguai_api.py` 新增 `bootstrap_acw_tc()`：POST 后从 `Set-Cookie` 提取 `acw_tc=...` 合并进 `Cookie` 头；`cloud_daily.run_account()` 第一步调用                 | ✅ 已复用并显式落 header                        |
+| 3 | **`isCaptcha` 风控探测 + 65–125s 退避**                                                                                               | `helper.py:149–158, 174–183`    | `cloud_daily.wait_if_captcha()`：解析响应布尔值；可配重试次数；仍被风控则该账号标记 `captcha_blocked` 跳过，而不是硬闯                                                            | ✅ 思路复用、实现修正（其 `_response is None` 永不触发） |
+| 4 | **`user/balance` 前后对账**                                                                                                         | `helper.py:145–147, 223–224`    | `pangguai_api.balance()`；`cloud_daily` 记录 `balance_before` / `balance_after` / `integral_delta`，产出可核验的收益数字                                      | ✅ 已复用并增强                                |
+| 5 | **多账号格式 `token:phoneBrand;token:phoneBrand` 与青龙环境变量名 `PgshAccounts`**                                                           | `README.md`、`helper.py:229–233` | `cloud_daily.parse_accounts()` 兼容 `PgshAccounts` / `PG_ACCOUNTS` / `PG_TOKEN` / `PG_COOKIE` / `--token` / `--cookie-file`，优先级明确                 | ✅ 已兼容                                   |
+| 6 | **按任务条件过滤（未完成 + 频次配额）再循环提交**                                                                                                    | `helper.py:167–172`             | `alipay_tasks()` 按 `completedStatus`/`completedFreq`/`dailyTaskLimit` 判完成态；安卓侧由 `PangguaiAdapter` + `Runner` 的 `max_repeat` 负责                  | ✅ 思路复用                                  |
+| 7 | **用 request hook / 统一签名层抽象请求头**                                                                                                 | `helper.py:79–97`               | `PangguaiClient._headers()` 统一生成全部请求头，调用方不碰签名细节                                                                                                 | ✅ 思路复用                                  |
+| 8 | **loguru 分账号日志绑定**                                                                                                              | `helper.py:142–143`             | 我们用标准库 `logging`，日志行带 `[<账号 hash 前 10 位>]`，token 只打 `前6...后4`                                                                                   | ✅ 等价替代（不引入第三方依赖）                        |
 
 > 说明：仓库**没有 LICENSE 文件**，因此我们**没有复制其源码**。上表"复用"指的是协议常量、接口顺序、参数名这类事实性知识；所有代码都在我们自己的 `pangguai_api.py` / `cloud_daily.py` 里重新实现。
 
 ### 2.5 发现的问题与不采用的部分
 
-| # | 问题 | 位置 | 影响 | 我们的处理 |
-|---|---|---|---|---|
-| 1 | **`is_capcha` 判断永远不成立**：`if _response is None` 对 httpx `Response` 恒为假 | `helper.py:114` | 风控/人机验证完全检测不到，触发后仍硬跑，容易被拉黑 | 重写为解析接口返回布尔值；触发即长退避或放弃本次 |
-| 2 | **循环 off-by-one**：`range(1, dailyTaskLimit - completedFreq)` 少跑最后一次；当剩余次数为 1 时 `range(1,1)` 为空，直接 0 次 | `helper.py:172, 203` | 每次运行永远少做 1 次，单次上限任务永远不做 | `PangguaiAdapter` 按"待完成次数 = limit − freq"逐条执行，`max_repeat` 显式上限 |
-| 3 | **`APP_VERSION="1.82.1"` 严重过旧**（现网 1.153.0） | `helper.py:14` | 服务端若校验版本，可能降级/拒绝；也可能被风控标记为旧客户端 | 使用 `pangguai_api.DEFAULT_VERSION`（与抓包/APK 一致的 1.153.0） |
-| 4 | **签到 `activityId` 硬编码 `600001`** | `helper.py:126` | 活动轮换后签到失败或签错活动（实测当前为 `900001`） | 从 `signin/signInAcList` 动态取当前 activityId |
-| 5 | **没有 `task/getTaskReward` 领奖步骤** | `helper.py:99–109` | 部分任务 `task/completed` 成功但奖励不到账，需要再调领奖接口才落账 | 我们完整保留 `task/completed` → `getTaskReward` → 回查 `task/list` |
-| 6 | **`asyncio.gather` 并发全部账号 + 单账号每任务 sleep 45–95s** | `helper.py:184–189, 234–235` | 多账号同 IP 并发特征明显；单账号耗时 10 分钟+，云函数容易超时 | `cloud_daily.py` 单进程**串行**，账号间 5–15s 随机抖动，令牌桶 0.5 req/s，单账号全程约 20–40s |
-| 7 | **白名单按 `taskCode` 硬编码**（9 个 UUID） | `helper.py:17–31` | 任务一换批就全部跳过（我们的账号实测任务码和其列表已对不上） | 改为按 `taskType` 策略 + 实测可用白名单（`PG_ATTEMPT_TYPES` / `ALIPAY_ATTEMPT_CODES` / `ALIPAY_ATTEMPT_TYPES`） |
-| 8 | **`try: QLAPI... except NameError` 依赖青龙注入全局**，且 `helper(*account.split(":"))` 强依赖两段式 | `helper.py:229–234` | 脱离青龙直接 `NameError` 回退到空字符串 → 解析崩溃；token 里含 `:` 会炸 | `os.environ.get("PgshAccounts")` 不依赖任何面板；账号解析 `split(":", 1)` 容错 |
-| 9 | **无状态、无结构化输出、无退出码管理、`exit(1)` 藏在协程里** | 全文 | 失败不可观测、不可告警、重复跑会重复提交 | `cloud_daily.py` 输出 `cloud_result.json` + 退出码 0/1/2 + `--state-file` 跨次状态 |
-| 10 | 只在失败时 `exit(1)` 的分支 `if i == 4` 永远进不去（`range(1,4)`） | `helper.py:154, 179, 210` | 人机验证"无法绕过"的告警是死代码 | 我们的 `wait_if_captcha` 用 `attempt > retries` 显式判断 |
+| #  | 问题                                                                                                    | 位置                           | 影响                                                | 我们的处理                                                                                             |
+| -- | ----------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1  | **`is_capcha` 判断永远不成立**：`if _response is None` 对 httpx `Response` 恒为假                                 | `helper.py:114`              | 风控/人机验证完全检测不到，触发后仍硬跑，容易被拉黑                        | 重写为解析接口返回布尔值；触发即长退避或放弃本次                                                                          |
+| 2  | **循环 off-by-one**：`range(1, dailyTaskLimit - completedFreq)` 少跑最后一次；当剩余次数为 1 时 `range(1,1)` 为空，直接 0 次 | `helper.py:172, 203`         | 每次运行永远少做 1 次，单次上限任务永远不做                           | `PangguaiAdapter` 按"待完成次数 = limit − freq"逐条执行，`max_repeat` 显式上限                                   |
+| 3  | **`APP_VERSION="1.82.1"` 严重过旧**（现网 1.153.0）                                                           | `helper.py:14`               | 服务端若校验版本，可能降级/拒绝；也可能被风控标记为旧客户端                    | 使用 `pangguai_api.DEFAULT_VERSION`（与抓包/APK 一致的 1.153.0）                                            |
+| 4  | **签到 `activityId` 硬编码 `600001`**                                                                      | `helper.py:126`              | 活动轮换后签到失败或签错活动（实测当前为 `900001`）                    | 从 `signin/signInAcList` 动态取当前 activityId                                                          |
+| 5  | **没有 `task/getTaskReward` 领奖步骤**                                                                      | `helper.py:99–109`           | 部分任务 `task/completed` 成功但奖励不到账，需要再调领奖接口才落账        | 我们完整保留 `task/completed` → `getTaskReward` → 回查 `task/list`                                        |
+| 6  | **`asyncio.gather` 并发全部账号 + 单账号每任务 sleep 45–95s**                                                     | `helper.py:184–189, 234–235` | 多账号同 IP 并发特征明显；单账号耗时 10 分钟+，云函数容易超时               | `cloud_daily.py` 单进程**串行**，账号间 5–15s 随机抖动，令牌桶 0.5 req/s，单账号全程约 20–40s                             |
+| 7  | **白名单按 `taskCode` 硬编码**（9 个 UUID）                                                                     | `helper.py:17–31`            | 任务一换批就全部跳过（我们的账号实测任务码和其列表已对不上）                    | 改为按 `taskType` 策略 + 实测可用白名单（`PG_ATTEMPT_TYPES` / `ALIPAY_ATTEMPT_CODES` / `ALIPAY_ATTEMPT_TYPES`） |
+| 8  | **`try: QLAPI... except NameError` 依赖青龙注入全局**，且 `helper(*account.split(":"))` 强依赖两段式                  | `helper.py:229–234`          | 脱离青龙直接 `NameError` 回退到空字符串 → 解析崩溃；token 里含 `:` 会炸 | `os.environ.get("PgshAccounts")` 不依赖任何面板；账号解析 `split(":", 1)` 容错                                  |
+| 9  | **无状态、无结构化输出、无退出码管理、`exit(1)` 藏在协程里**                                                                 | 全文                           | 失败不可观测、不可告警、重复跑会重复提交                              | `cloud_daily.py` 输出 `cloud_result.json` + 退出码 0/1/2 + `--state-file` 跨次状态                         |
+| 10 | 只在失败时 `exit(1)` 的分支 `if i == 4` 永远进不去（`range(1,4)`）                                                   | `helper.py:154, 179, 210`    | 人机验证"无法绕过"的告警是死代码                                 | 我们的 `wait_if_captcha` 用 `attempt > retries` 显式判断                                                  |
+
 
 ### 2.6 与本地实现的差异对照
 
-| 能力 | PgshAutoHelper | 我们的云端方案（`cloud_daily.py`） |
-|---|---|---|
-| 签到 | 硬编码 activityId 600001，无结果校验 | 动态 activityId + `todaySignIn`/结果判定，实测 +2 |
-| 安卓渠道任务来源 | `task/list` 默认入口 | 合并 `supportPosition=4`（积分弹窗）+ `supportPosition=1`（首页 15 条）按 `taskCode` 去重 |
-| 任务选择 | 9 个硬编码 taskCode | `taskType` 策略 + 白名单（605/644 等可完成项），`--all-types` 可选扩展 |
-| 领奖 | 无 | `getTaskReward` + `task/queryAsyncReward` + 回查 |
-| alipay 渠道 | `ALIPAY_TASKS=["9"]` | `ALIPAY_ATTEMPT_CODES={"9"}` + `ALIPAY_ATTEMPT_TYPES={605}`（实测"养小企鹅赚积分"可完成并到账） |
-| 风控 | `isCaptcha`（实际失效） | `wait_if_captcha` 有效检测 + 可配重试 + 状态 `captcha_blocked` |
-| 并发模型 | `asyncio.gather` 全并发 | 串行 + 账号间抖动 + 令牌桶 + 重试策略 |
-| 依赖 | httpx、loguru、Python ≥3.13 | **仅标准库**，Python ≥3.9 可跑 |
-| 输出 | 日志 | 日志 + `cloud_result.json` + 退出码 + `cloud_state.json` |
-| 设备侧 | 无 | 638 视频保留设备节点旁路（§6.6），云端不伪造回调 |
+| 能力        | PgshAutoHelper              | 我们的云端方案（`cloud_daily.py`）                                                      |
+| --------- | --------------------------- | ------------------------------------------------------------------------------ |
+| 签到        | 硬编码 activityId 600001，无结果校验 | 动态 activityId + `todaySignIn`/结果判定，实测 +2                                       |
+| 安卓渠道任务来源  | `task/list` 默认入口            | 合并 `supportPosition=4`（积分弹窗）+ `supportPosition=1`（首页 15 条）按 `taskCode` 去重      |
+| 任务选择      | 9 个硬编码 taskCode             | `taskType` 策略 + 白名单（605/644 等可完成项），`--all-types` 可选扩展                          |
+| 领奖        | 无                           | `getTaskReward` + `task/queryAsyncReward` + 回查                                 |
+| alipay 渠道 | `ALIPAY_TASKS=["9"]`        | `ALIPAY_ATTEMPT_CODES={"9"}` + `ALIPAY_ATTEMPT_TYPES={605}`（实测"养小企鹅赚积分"可完成并到账） |
+| 风控        | `isCaptcha`（实际失效）           | `wait_if_captcha` 有效检测 + 可配重试 + 状态 `captcha_blocked`                           |
+| 并发模型      | `asyncio.gather` 全并发        | 串行 + 账号间抖动 + 令牌桶 + 重试策略                                                        |
+| 依赖        | httpx、loguru、Python ≥3.13   | **仅标准库**，Python ≥3.9 可跑                                                        |
+| 输出        | 日志                          | 日志 + `cloud_result.json` + 退出码 + `cloud_state.json`                            |
+| 设备侧       | 无                           | 638 视频保留设备节点旁路（§6.6），云端不伪造回调                                                   |
 
 ---
 
@@ -184,14 +185,14 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 
 ### 3.2 组件职责（边界）
 
-| 组件 | 负责 | 不负责 |
-|---|---|---|
-| 触发层 | 何时跑、跑不跑（cron/手动/并发锁） | 业务逻辑 |
-| `cloud_daily.py` | 账号解析、编排顺序、风控退避、对账、汇总、退出码、状态文件 | 具体接口签名细节 |
-| `PangguaiAdapter` / `Runner` | 签到、任务筛选与执行、领奖、回查、限速、重试 | 多账号、余额对账、云端调度 |
-| `PangguaiClient` | 签名、请求头、Cookie、单接口封装 | 任务策略、重试编排 |
-| `pangguai_login.py` | 短信登录换 token（人工介入点） | 日常执行 |
-| 设备节点 | 638 视频（广告 SDK 真实播放） | 其他任何任务 |
+| 组件                           | 负责                            | 不负责           |
+| ---------------------------- | ----------------------------- | ------------- |
+| 触发层                          | 何时跑、跑不跑（cron/手动/并发锁）          | 业务逻辑          |
+| `cloud_daily.py`             | 账号解析、编排顺序、风控退避、对账、汇总、退出码、状态文件 | 具体接口签名细节      |
+| `PangguaiAdapter` / `Runner` | 签到、任务筛选与执行、领奖、回查、限速、重试        | 多账号、余额对账、云端调度 |
+| `PangguaiClient`             | 签名、请求头、Cookie、单接口封装           | 任务策略、重试编排     |
+| `pangguai_login.py`          | 短信登录换 token（人工介入点）            | 日常执行          |
+| 设备节点                         | 638 视频（广告 SDK 真实播放）           | 其他任何任务        |
 
 ### 3.3 一次运行的完整数据流
 
@@ -227,29 +228,30 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 
 文件：`deploy/github-actions-cloud-daily.yml` → 放到仓库 `.github/workflows/pangguai-cloud-daily.yml`。
 
-| 触发方式 | 配置 | 说明 |
-|---|---|---|
-| 定时 | `on.schedule: - cron: "12 0 * * *"` | **Actions cron 是 UTC**，`00:12 UTC` = 北京时间 `08:12`；避开整点高峰；GitHub 调度可能延迟 5–20 分钟（高负载时更久），对每日任务无影响 |
-| 推送 | `on.push: branches: [main], paths-ignore: ["status/**"]` | 首次入库 / 代码更新即跑一次（等价手动 dispatch）；机器人回写 `status/` 的提交不触发，避免循环 |
-| 手动 | `workflow_dispatch.inputs.dry_run`、`log_level` | 首次上线、变更后验证用；`dry_run=true` 只读巡检 |
-| 外部触发 | `repository_dispatch` 或 `workflow_dispatch` REST | 可接自己的监控/面板，按需 |
-| 防重入 | `concurrency: group: pangguai-cloud-daily, cancel-in-progress: false` | 同一时刻只跑一个实例，手动触发和定时撞车时排队而不是取消 |
-| 超时 | `timeout-minutes: 30` | 单账号约 1–2 分钟；风控退避最坏 2 次 × 125s × 每账号，30 分钟足够 5 个账号 |
+| 触发方式 | 配置                                                                    | 说明                                                                                              |
+| ---- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 定时   | `on.schedule: - cron: "12 0 * * *"`                                   | **Actions cron 是 UTC**，`00:12 UTC` = 北京时间 `08:12`；避开整点高峰；GitHub 调度可能延迟 5–20 分钟（高负载时更久），对每日任务无影响 |
+| 推送   | `on.push: branches: [main], paths-ignore: ["status/**"]`              | 首次入库 / 代码更新即跑一次（等价手动 dispatch）；机器人回写 `status/` 的提交不触发，避免循环                                      |
+| 手动   | `workflow_dispatch.inputs.dry_run`、`log_level`                        | 首次上线、变更后验证用；`dry_run=true` 只读巡检                                                                 |
+| 外部触发 | `repository_dispatch` 或 `workflow_dispatch` REST                      | 可接自己的监控/面板，按需                                                                                   |
+| 防重入  | `concurrency: group: pangguai-cloud-daily, cancel-in-progress: false` | 同一时刻只跑一个实例，手动触发和定时撞车时排队而不是取消                                                                    |
+| 超时   | `timeout-minutes: 30`                                                 | 单账号约 1–2 分钟；风控退避最坏 2 次 × 125s × 每账号，30 分钟足够 5 个账号                                               |
 
 **必需配置（仓库 Settings → Secrets and variables → Actions）：**
 
-| 名称 | 类型 | 值 |
-|---|---|---|
-| `PGSH_ACCOUNTS` | Secret | `token1:Xiaomi`（多账号 `token1:Xiaomi;token2:HUAWEI`，半角 `;` 分隔） |
-| `PG_PROXY_URL` | Secret（境外 runner 与 `PG_PROXY_API_URL` 二选一） | 国内固定出口代理 `http://user:pass@host:port` 或 `socks5://user:pass@host:port`；熊猫静态/隧道入口可直接填 |
-| `PG_PROXY_API_URL` | Secret（与 `PG_PROXY_URL` 二选一） | 代理提取 API（如熊猫代理生成的 API 链接），每次运行自动提取一个国内 IP；兼容其账密 JSON / 白名单 JSON / TXT 返回（见 §10.2） |
-| `PG_PROXY_AUTH` | Secret（可选） | `user:pass`：仅当 API 返回不含账号密码（白名单格式）时用来补全认证 |
-| `PG_PROXY_PROTOCOL` | Variable（可选） | 代理 API 提取出的代理协议：`http`（默认）/ `socks5` / `socks5h`；熊猫后台选 Socket5 时设为 `socks5` |
-| `PG_TOKEN` | Secret（可选） | 单账号兜底，不设 `PGSH_ACCOUNTS` 时读它 |
-| `PG_NOTIFY_WEBHOOK` | Secret（可选） | 失败通知的群机器人 Webhook（企业微信/钉钉文本消息格式） |
-| `PG_PHONE_BRAND` | Variable（可选） | 默认 `Xiaomi` |
+| 名称                  | 类型                                         | 值                                                                                    |
+| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `PGSH_ACCOUNTS`     | Secret                                     | `token1:Xiaomi`（多账号 `token1:Xiaomi;token2:HUAWEI`，半角 `;` 分隔）                         |
+| `PG_PROXY_URL`      | Secret（境外 runner 与 `PG_PROXY_API_URL` 二选一） | 国内固定出口代理 `http://user:pass@host:port` 或 `socks5://user:pass@host:port`；熊猫静态/隧道入口可直接填 |
+| `PG_PROXY_API_URL`  | Secret（与 `PG_PROXY_URL` 二选一）               | 代理提取 API（如熊猫代理生成的 API 链接），每次运行自动提取一个国内 IP；兼容其账密 JSON / 白名单 JSON / TXT 返回（见 §10.2）    |
+| `PG_PROXY_AUTH`     | Secret（可选）                                 | `user:pass`：仅当 API 返回不含账号密码（白名单格式）时用来补全认证                                            |
+| `PG_PROXY_PROTOCOL` | Variable（可选）                               | 代理 API 提取出的代理协议：`http`（默认）/ `socks5` / `socks5h`；熊猫后台选 Socket5 时设为 `socks5`          |
+| `PG_TOKEN`          | Secret（可选）                                 | 单账号兜底，不设 `PGSH_ACCOUNTS` 时读它                                                         |
+| `PG_NOTIFY_WEBHOOK` | Secret（可选）                                 | 失败通知的群机器人 Webhook（企业微信/钉钉文本消息格式）                                                     |
+| `PG_PHONE_BRAND`    | Variable（可选）                               | 默认 `Xiaomi`                                                                          |
 
 **其他注意：**
+
 - 仓库根目录需有 `cloud_daily.py`、`pangguai_api.py`、`points_task_runner.py`、`test_pangguai_live.py`、`test_pangguai_live.py` 所需的依赖（无第三方包）。
 - 把 `deploy/gitignore.example` 内容并入 `.gitignore`，**不要把 `pangguai_cookie.txt` / `cloud_state.json` 提交进仓库**。
 - 状态跨次持久化用 `actions/cache/restore` + `actions/cache/save`，key 为 `pangguai-state-<run_id>`，`restore-keys: pangguai-state-` 取最近一份。
@@ -270,6 +272,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 ### 4.3 备选：VPS / 软路由 cron 或 systemd timer
 
 见 `deploy/vps-crontab.example`。要点：
+
 - 先确认系统时区：`date`。UTC 系统用 `12 0 * * *`；`Asia/Shanghai` 用 `12 8 * * *`；支持 `CRON_TZ` 的直接声明。
 - token 不要写进 crontab 命令行（`ps` 可见），放 `/etc/pangguai.env`（`chmod 600`）后 `set -a; . /etc/pangguai.env; set +a`。
 - 日志写 `/var/log/pangguai/run.log`，配 `logrotate`。
@@ -283,15 +286,15 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 
 ### 4.5 触发方式对比
 
-| 维度 | GitHub Actions | 青龙面板 | VPS / 软路由 | 云函数 |
-|---|---|---|---|---|
-| 成本 | 0（public 不限 / private 2000 分钟/月） | 自备机器/容器 | 自备机器 | 按调用计费，日 1 次≈0 |
-| 运维 | 极低（写 yml 即可） | 中（需维护面板） | 中高 | 低 |
-| 调度准时性 | 可能延迟 5–20 分钟 | 秒级 | 秒级 | 秒级 |
-| 稳定性风险 | 60 天无活动停用 | 机器在线即可 | 机器在线即可 | 厂商侧 |
-| 出口 IP | Azure 机房 IP | 自有机房/家庭宽带有差异 | 自选（家庭宽带更"像人"） | 云厂商机房 IP |
-| 凭证存放 | Secrets（日志自动脱敏） | 面板环境变量 | 文件 `chmod 600` | 函数环境变量 |
-| 适合 | **默认首选** | 已在玩青龙 | 有常开 NAS/软路由 | 已有云账号 |
+| 维度    | GitHub Actions                   | 青龙面板         | VPS / 软路由      | 云函数           |
+| ----- | -------------------------------- | ------------ | -------------- | ------------- |
+| 成本    | 0（public 不限 / private 2000 分钟/月） | 自备机器/容器      | 自备机器           | 按调用计费，日 1 次≈0 |
+| 运维    | 极低（写 yml 即可）                     | 中（需维护面板）     | 中高             | 低             |
+| 调度准时性 | 可能延迟 5–20 分钟                     | 秒级           | 秒级             | 秒级            |
+| 稳定性风险 | 60 天无活动停用                        | 机器在线即可       | 机器在线即可         | 厂商侧           |
+| 出口 IP | Azure 机房 IP                      | 自有机房/家庭宽带有差异 | 自选（家庭宽带更"像人"）  | 云厂商机房 IP      |
+| 凭证存放  | Secrets（日志自动脱敏）                  | 面板环境变量       | 文件 `chmod 600` | 函数环境变量        |
+| 适合    | **默认首选**                         | 已在玩青龙        | 有常开 NAS/软路由    | 已有云账号         |
 
 ### 4.6 触发层通用约束
 
@@ -309,31 +312,32 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 
 调度单元 = **一次 `cloud_daily.py` 进程** = 当日全部账号串行各跑一遍。单账号内部是有依赖的顺序流水线（不可并发）：
 
-| 步骤 | 调用 | 间隔/保护 | 失败影响 |
-|---|---|---|---|
-| 0 | 账号间抖动 | `random.uniform(5, 15)` 秒 | — |
-| 1 | `bootstrap_acw_tc()` `POST /slot/get` | 一次 | 失败仅记 `acw_tc_error`，不阻断 |
-| 2 | `user_info` + `balance` | 一次 | `AuthError` → `status=auth_expired`，本账号终止 |
-| 3 | `wait_if_captcha(retries=2)` | 触发时 `65–125s` 随机等待，最多重试 2 次 | 仍触发 → `captcha_blocked`，跳过本账号 |
-| 4 | 签到 + 安卓任务（`PangguaiAdapter` + `Runner`） | 令牌桶 0.5/s、burst 2；`request_interval 0.8s`（×0.8–1.2 抖动）；`RetryPolicy(max_attempts=1, base_delay=0.5, max_delay=8)` | 单任务失败记录后继续其他任务 |
-| 5 | `alipay_tasks` | 每个任务后 `request_interval × U(0.8,1.2)`；每个任务前再探测一次 `isCaptcha` | 渠道异常标记错误但不阻塞主流程 |
-| 6 | `balance` 对账 | 一次 | 失败只记 `balance_after_error` |
+| 步骤 | 调用                                      | 间隔/保护                                                                                                             | 失败影响                                      |
+| -- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 0  | 账号间抖动                                   | `random.uniform(5, 15)` 秒                                                                                         | —                                         |
+| 1  | `bootstrap_acw_tc()` `POST /slot/get`   | 一次                                                                                                                | 失败仅记 `acw_tc_error`，不阻断                   |
+| 2  | `user_info` + `balance`                 | 一次                                                                                                                | `AuthError` → `status=auth_expired`，本账号终止 |
+| 3  | `wait_if_captcha(retries=2)`            | 触发时 `65–125s` 随机等待，最多重试 2 次                                                                                       | 仍触发 → `captcha_blocked`，跳过本账号             |
+| 4  | 签到 + 安卓任务（`PangguaiAdapter` + `Runner`） | 令牌桶 0.5/s、burst 2；`request_interval 0.8s`（×0.8–1.2 抖动）；`RetryPolicy(max_attempts=1, base_delay=0.5, max_delay=8)` | 单任务失败记录后继续其他任务                            |
+| 5  | `alipay_tasks`                          | 每个任务后 `request_interval × U(0.8,1.2)`；每个任务前再探测一次 `isCaptcha`                                                      | 渠道异常标记错误但不阻塞主流程                           |
+| 6  | `balance` 对账                            | 一次                                                                                                                | 失败只记 `balance_after_error`                |
 
 整体耗时估算：单账号正常 20–40s；命中风控退避 2 轮再加 130–250s；双账号串行 < 6 分钟。
 
+
 ### 5.2 限速与退避参数（`cloud_daily.py` 默认值）
 
-| 参数 | 默认 | 作用 | 调整建议 |
-|---|---|---|---|
-| `--rate` | `0.5` | 令牌桶速率（次/秒） | 不建议 >1.0；云端保持 0.3–0.5 |
-| `--burst` | `2.0` | 令牌桶突发容量 | 1–3 |
-| `--min-interval` | `0.0` | 每任务后的额外随机停顿（秒） | 云端可设 1–2 |
-| `--request-interval` | `0.8` | 接口调用基础间隔（带 ±20% 抖动） | 0.5–1.5 |
-| `--base-delay` / `--max-delay` | `0.5` / `8.0` | 重试指数退避 | 保持默认 |
-| `--max-repeat` | `5` | 单任务单次运行最多提交次数 | 保持 5；配合 `dailyTaskLimit` |
-| `--captcha-retries` | `2` | 人机验证时重试轮数（每轮 65–125s） | 0 = 碰到即放弃；2 = 最多等 ~4 分钟 |
-| `--timeout` | `15.0` | 单请求超时（秒） | 10–20 |
-| 账号间抖动 | 硬编码 `5–15s` | 同 IP 多账号特征打散 | — |
+| 参数                             | 默认            | 作用                    | 调整建议                     |
+| ------------------------------ | ------------- | --------------------- | ------------------------ |
+| `--rate`                       | `0.5`         | 令牌桶速率（次/秒）            | 不建议 >1.0；云端保持 0.3–0.5    |
+| `--burst`                      | `2.0`         | 令牌桶突发容量               | 1–3                      |
+| `--min-interval`               | `0.0`         | 每任务后的额外随机停顿（秒）        | 云端可设 1–2                 |
+| `--request-interval`           | `0.8`         | 接口调用基础间隔（带 ±20% 抖动）   | 0.5–1.5                  |
+| `--base-delay` / `--max-delay` | `0.5` / `8.0` | 重试指数退避                | 保持默认                     |
+| `--max-repeat`                 | `5`           | 单任务单次运行最多提交次数         | 保持 5；配合 `dailyTaskLimit` |
+| `--captcha-retries`            | `2`           | 人机验证时重试轮数（每轮 65–125s） | 0 = 碰到即放弃；2 = 最多等 ~4 分钟  |
+| `--timeout`                    | `15.0`        | 单请求超时（秒）              | 10–20                    |
+| 账号间抖动                          | 硬编码 `5–15s`   | 同 IP 多账号特征打散          | —                        |
 
 ### 5.3 风控（`isCaptcha`）处理策略
 
@@ -397,56 +401,56 @@ cloud_daily.py ──▶ pangguai_api.py ◀── 被 points_task_runner.py 也
 
 ### 6.2 输入契约
 
-| 来源 | 变量/参数 | 说明 |
-|---|---|---|
-| 环境变量（优先） | `PgshAccounts` / `PG_ACCOUNTS` | `token:phoneBrand;token:phoneBrand`；兼容 PgshAutoHelper 与青龙 |
-| 环境变量 | `PG_TOKEN` / `PG_COOKIE` | 单账号；`PG_COOKIE` 支持 `token=xxx`、`Authorization: xxx` 整段文本 |
-| 环境变量 | `PG_PHONE_BRAND` | 默认 `Xiaomi` |
-| 环境变量 | `PG_APP_VERSION` / `PG_APP_BUILD` | 默认取 `pangguai_api.DEFAULT_VERSION`（1.153.0）/ `DEFAULT_BUILD` |
-| CLI | `--accounts` / `--token` / `--cookie` / `--cookie-file` | 优先级：CLI 参数 > `PgshAccounts`/`PG_ACCOUNTS` > `PG_TOKEN`/`PG_COOKIE` > 默认文件 `pangguai_cookie.txt` |
-| CLI | `--dry-run` | 只读巡检：拉 `task/list` 出 `inspect` 报告，不签到、不提交 |
-| CLI | `--no-signin` / `--no-alipay` / `--all-types` / `--try-ad` | 与本地执行器语义一致；**云端建议只开默认值**（不开 `--all-types`、`--try-ad`） |
-| CLI | `--summary-out` / `--state-file` / `--log-level` | 输出与状态路径 |
-| CLI | `--rate/--burst/--min-interval/--request-interval/--max-repeat/--captcha-retries/--timeout` | 见 §5.2 |
+| 来源       | 变量/参数                                                                                       | 说明                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 环境变量（优先） | `PgshAccounts` / `PG_ACCOUNTS`                                                              | `token:phoneBrand;token:phoneBrand`；兼容 PgshAutoHelper 与青龙                                       |
+| 环境变量     | `PG_TOKEN` / `PG_COOKIE`                                                                    | 单账号；`PG_COOKIE` 支持 `token=xxx`、`Authorization: xxx` 整段文本                                        |
+| 环境变量     | `PG_PHONE_BRAND`                                                                            | 默认 `Xiaomi`                                                                                     |
+| 环境变量     | `PG_APP_VERSION` / `PG_APP_BUILD`                                                           | 默认取 `pangguai_api.DEFAULT_VERSION`（1.153.0）/ `DEFAULT_BUILD`                                    |
+| CLI      | `--accounts` / `--token` / `--cookie` / `--cookie-file`                                     | 优先级：CLI 参数 > `PgshAccounts`/`PG_ACCOUNTS` > `PG_TOKEN`/`PG_COOKIE` > 默认文件 `pangguai_cookie.txt` |
+| CLI      | `--dry-run`                                                                                 | 只读巡检：拉 `task/list` 出 `inspect` 报告，不签到、不提交                                                       |
+| CLI      | `--no-signin` / `--no-alipay` / `--all-types` / `--try-ad`                                  | 与本地执行器语义一致；**云端建议只开默认值**（不开 `--all-types`、`--try-ad`）                                           |
+| CLI      | `--summary-out` / `--state-file` / `--log-level`                                            | 输出与状态路径                                                                                         |
+| CLI      | `--rate/--burst/--min-interval/--request-interval/--max-repeat/--captcha-retries/--timeout` | 见 §5.2                                                                                          |
 
 ### 6.3 输出契约（`cloud_result.json`）
 
-| 字段 | 类型 | 含义 |
-|---|---|---|
-| `ok` | bool | 所有账号 `ok=true` 才为 true |
-| `generated_at` | str(ISO8601 +08:00) | 生成时间 |
-| `mode` | `"run"` \| `"dry-run"` | 运行模式 |
-| `accounts_total` / `accounts_ok` / `accounts_failed` | int | 汇总计数 |
-| `accounts[].account` | str | `sha256(token)[:10]`，日志与报告统一用它标识账号 |
-| `accounts[].token_masked` | str | `前6...后4` |
-| `accounts[].phone_brand` | str | 请求头 `phoneBrand` |
-| `accounts[].status` | `ok` \| `auth_expired` \| `captcha_blocked` \| `error` | 账号级状态 |
-| `accounts[].ok` | bool | 是否成功 |
-| `accounts[].started_at` / `finished_at` | str | 起止时间 |
-| `accounts[].acw_tc` | bool | 是否成功拿到 `acw_tc`（拿不到只记 `acw_tc_error`） |
-| `accounts[].user` | `{userName, id}` | 身份确认 |
-| `accounts[].balance_before` / `balance_after` | `{integral, tokenCoin, cumulateIntegral}` | 执行前后余额 |
-| `accounts[].integral_delta` | int | 积分增量（收益核验核心字段） |
-| `accounts[].runner` | dict | `Runner` 统计（任务成功/失败/跳过等） |
-| `accounts[].inspect` | dict | 仅 `--dry-run`：待做任务清单 |
-| `accounts[].alipay` | dict | alipay 渠道执行明细（`executed/succeeded/skipped/items`） |
-| `accounts[].error` | str \| null | 失败原因（`auth_expired` 时提示需重新登录） |
+| 字段                                                   | 类型                                                  | 含义                                                |
+| ---------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
+| `ok`                                                 | bool                                                | 所有账号 `ok=true` 才为 true                            |
+| `generated_at`                                       | str(ISO8601 +08:00)                                 | 生成时间                                              |
+| `mode`                                               | `"run"` | `"dry-run"`                               | 运行模式                                              |
+| `accounts_total` / `accounts_ok` / `accounts_failed` | int                                                 | 汇总计数                                              |
+| `accounts[].account`                                 | str                                                 | `sha256(token)[:10]`，日志与报告统一用它标识账号                |
+| `accounts[].token_masked`                            | str                                                 | `前6...后4`                                         |
+| `accounts[].phone_brand`                             | str                                                 | 请求头 `phoneBrand`                                  |
+| `accounts[].status`                                  | `ok` | `auth_expired` | `captcha_blocked` | `error` | 账号级状态                                             |
+| `accounts[].ok`                                      | bool                                                | 是否成功                                              |
+| `accounts[].started_at` / `finished_at`              | str                                                 | 起止时间                                              |
+| `accounts[].acw_tc`                                  | bool                                                | 是否成功拿到 `acw_tc`（拿不到只记 `acw_tc_error`）             |
+| `accounts[].user`                                    | `{userName, id}`                                    | 身份确认                                              |
+| `accounts[].balance_before` / `balance_after`        | `{integral, tokenCoin, cumulateIntegral}`           | 执行前后余额                                            |
+| `accounts[].integral_delta`                          | int                                                 | 积分增量（收益核验核心字段）                                    |
+| `accounts[].runner`                                  | dict                                                | `Runner` 统计（任务成功/失败/跳过等）                          |
+| `accounts[].inspect`                                 | dict                                                | 仅 `--dry-run`：待做任务清单                              |
+| `accounts[].alipay`                                  | dict                                                | alipay 渠道执行明细（`executed/succeeded/skipped/items`） |
+| `accounts[].error`                                   | str | null                                          | 失败原因（`auth_expired` 时提示需重新登录）                     |
 
 ### 6.4 退出码与告警映射
 
-| 退出码 | 含义 | 云端行为 |
-|---|---|---|
-| `0` | 全部账号成功 | Actions 绿；青龙成功 |
+| 退出码 | 含义                                                  | 云端行为                                                                            |
+| --- | --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `0` | 全部账号成功                                              | Actions 绿；青龙成功                                                                  |
 | `1` | 有账号失败（`error` / `auth_expired` / `captcha_blocked`） | Actions 红 → 可选 Webhook 通知；看 `cloud_result.json` 的 `accounts[].status` 与 `error` |
-| `2` | 缺少账号配置（环境变量全空且无默认文件） | 配置错误，检查 Secret / 环境变量名（大小写必须 `PgshAccounts`） |
+| `2` | 缺少账号配置（环境变量全空且无默认文件）                                | 配置错误，检查 Secret / 环境变量名（大小写必须 `PgshAccounts`）                                    |
 
 > 与本地 `points_task_runner.py` 的退出码（0/1/2/3，3=登录态失效）不同：`cloud_daily.py` 把登录态失效归入账号级 `status="auth_expired"` 并返回 `1`，看字段即可区分，无需记住 3。
 
 ### 6.5 凭证生命周期（token）
 
-1. **首次/过期获取**：本机运行 `python pangguai_login.py --phone 15531999893` 发短信 → `python pangguai_login.py --phone 15531999893 --code <验证码>` → 写入 `pangguai_cookie.txt`（内容 `token=<token>`，权限 600）。
-2. **上云**：把 token 填进 Secrets `PGSH_ACCOUNTS`（值 `token:Xiaomi`，**必须带 `:品牌` 或留空走默认品牌**）。注意 Secret 名称只能用字母数字下划线，所以 GitHub 侧叫 `PGSH_ACCOUNTS`，传入进程时映射为 `PgshAccounts`。
-3. **过期判定**：接口返回 `code==2`（未登录）→ `AuthError` → 账号 `status="auth_expired"`，退出码 1。
+1. **首次/过期获取：本机运行 `python pangguai_login.py --phone 15531999893` 发短信 → `python pangguai_login.py --phone 15531999893 --code <验证码>` → 写入 `pangguai_cookie.txt`（内容 `token=<token>`，权限 600）。**
+2. **上云：把 token 填进 Secrets `PGSH_ACCOUNTS`（值 `token:Xiaomi`，必须带 `:品牌` 或留空走默认品牌）。注意 Secret 名称只能用字母数字下划线，所以 GitHub 侧叫 `PGSH_ACCOUNTS`，传入进程时映射为 `PgshAccounts`。**
+3. **过期判定：接口返回 `code==2`（未登录）→ `AuthE`**`rror` → 账号 `status="auth_expired"`，退出码 1。
 4. **轮换**：重新短信登录拿到新 token → 更新 Secret（Settings → Secrets → Update）/青龙环境变量 → 下次运行生效；无需改代码、无需改 workflow。
 5. **安全**：token 只存在于 Secret/环境变量与本地 600 权限文件；日志只出现前 6 后 4；`.gitignore` 排除 `pangguai_cookie*.txt`、`cloud_state.json`；不要贴到 issue/群聊。
 
@@ -465,18 +469,18 @@ cloud_daily.py ──▶ pangguai_api.py ◀── 被 points_task_runner.py 也
 
 ### 7.0 文件清单
 
-| 路径 | 用途 |
-|---|---|
-| `D:\项目组\胖乖生活\cloud_daily.py` | 云端编排器（核心） |
-| `D:\项目组\胖乖生活\pangguai_api.py` | 协议层（已含 alipay 渠道、`bootstrap_acw_tc`、`balance`） |
-| `D:\项目组\胖乖生活\points_task_runner.py` | 执行层（被编排器复用） |
-| `D:\项目组\胖乖生活\test_pangguai_live.py` | 离线自测（Actions 门禁） |
-| `D:\项目组\胖乖生活\pangguai_login.py` | 重新获取 token 用（不上云） |
-| `D:\项目组\胖乖生活\deploy\github-actions-cloud-daily.yml` | GitHub Actions workflow |
-| `D:\项目组\胖乖生活\deploy\qinglong_cloud_daily.sh` | 青龙面板运行脚本 |
-| `D:\项目组\胖乖生活\deploy\vps-crontab.example` | VPS cron / systemd timer 示例 |
-| `D:\项目组\胖乖生活\deploy\gitignore.example` | `.gitignore` 模板 |
-| `D:\项目组\胖乖生活\README_云端自动执行方案.md` | 本文档 |
+| 路径                                                  | 用途                                             |
+| --------------------------------------------------- | ---------------------------------------------- |
+| `D:\项目组\胖乖生活\cloud_daily.py`                        | 云端编排器（核心）                                      |
+| `D:\项目组\胖乖生活\pangguai_api.py`                       | 协议层（已含 alipay 渠道、`bootstrap_acw_tc`、`balance`） |
+| `D:\项目组\胖乖生活\points_task_runner.py`                 | 执行层（被编排器复用）                                    |
+| `D:\项目组\胖乖生活\test_pangguai_live.py`                 | 离线自测（Actions 门禁）                               |
+| `D:\项目组\胖乖生活\pangguai_login.py`                     | 重新获取 token 用（不上云）                              |
+| `D:\项目组\胖乖生活\deploy\github-actions-cloud-daily.yml` | GitHub Actions workflow                        |
+| `D:\项目组\胖乖生活\deploy\qinglong_cloud_daily.sh`        | 青龙面板运行脚本                                       |
+| `D:\项目组\胖乖生活\deploy\vps-crontab.example`            | VPS cron / systemd timer 示例                    |
+| `D:\项目组\胖乖生活\deploy\gitignore.example`              | `.gitignore` 模板                                |
+| `D:\项目组\胖乖生活\README_云端自动执行方案.md`                    | 本文档                                            |
 
 ### 7.1 GitHub Actions 部署（主推）
 
@@ -498,6 +502,7 @@ git push -u origin main
 ```
 
 然后在 GitHub 仓库页面：
+
 1. **Settings → Secrets and variables → Actions → New repository secret**：`PGSH_ACCOUNTS` = `token1:Xiaomi`（多账号用 `;` 分隔）；**再加 `PG_PROXY_URL`** = 国内出口 HTTP 代理（境外 runner 不配必失败，见 §10.1）。
 2. （可选）`PG_NOTIFY_WEBHOOK`；**Variables** 加 `PG_PHONE_BRAND`。
 3. **Actions → pangguai-cloud-daily → Run workflow**，`dry_run=true` 先跑一次只读巡检；看日志与 artifact `cloud_result.json` 的 `status/balance_before/inspect`。
@@ -514,6 +519,7 @@ chmod +x pangguai_cloud/deploy/qinglong_cloud_daily.sh
 # 首次手动验证
 cd pangguai_cloud && PgshAccounts="token:Xiaomi" python3 cloud_daily.py --dry-run --summary-out /tmp/pg_dry.json
 ```
+
 面板操作：环境变量新增 `PgshAccounts`（值 `token:Xiaomi;...`）→ 定时任务新建命令 `task /ql/data/scripts/pangguai_cloud/deploy/qinglong_cloud_daily.sh`，规则 `0 12 8 * * *` → 运行一次看日志。
 
 ### 7.3 VPS 部署
@@ -530,9 +536,10 @@ sudo chmod 600 /etc/pangguai.env
 12 8 * * * cd /opt/pangguai && set -a && . /etc/pangguai.env && set +a && flock -n /tmp/pangguai.lock /usr/bin/python3 cloud_daily.py --summary-out /var/log/pangguai/cloud_result.json --state-file /opt/pangguai/cloud_state.json >> /var/log/pangguai/run.log 2>&1
 ```
 
+
 ### 7.4 本地 Windows 计划任务迁移 / 下线
 
-- 云端稳定运行 7 天后再删除本地任务：
+- 云端稳定运行 7 天后再删除本地任务：  
   `schtasks /Delete /TN "PangguaiDaily" /F`
 - 本地保留用途：`pangguai_login.py` 重新登录、`--dry-run` 排障、`test_pangguai_live.py` 回归。
 - 真机 adb 视频任务保留为独立手动/按需步骤（§6.6），不影响云端。
@@ -541,14 +548,14 @@ sudo chmod 600 /etc/pangguai.env
 
 ## 8. 迁移步骤（分阶段 + 验收 + 回滚）
 
-| 阶段 | 动作 | 验收标准 | 回滚 |
-|---|---|---|---|
-| **Phase 0 基线** | 记录当日 `user/balance` 的 `integral` / `tokenCoin`；备份 `D:\项目组\胖乖生活\` | 基线数字落盘（如 2026-12-24：integral 108、tokenCoin 9644） | — |
-| **Phase 1 本地回归** | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 19 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0 | 无需回滚 |
-| **Phase 2 云端 dry-run** | 推送仓库，配 Secret，Actions `Run workflow` `dry_run=true` | 日志出现 `acw_tc=true`、`user.userName`；artifact `cloud_result.json` 中 `mode=dry-run`、`status=ok`、`balance_before.integral` 等于基线；**无任何写接口调用** | 关闭 workflow 文件即可 |
-| **Phase 3 云端实跑 1 天** | `dry_run=false` 手动触发（建议在当天任务尚未做时，如早上 7 点前） | `ok=true`、`status=ok`、`integral_delta>0` 或任务均已完成（`completedStatus` 回查）；`alipay.ok=true`；退出码 0 | 本地手动跑 `points_task_runner.py` 兜底 |
-| **Phase 4 启用定时 + 告警** | 确认 `on.schedule` 生效；设 `PG_NOTIFY_WEBHOOK`（可选） | 连续 2 天 08:12 自动运行成功，artifact 可下载，state cache 有递增记录 | 改 cron 为更晚时间或临时禁用 |
-| **Phase 5 下线本地 + 观察 7 天** | 删除 `schtasks` 任务；每天看一眼 `cloud_result.json` | 7 天内无 `auth_expired`/连续 `captcha_blocked`；累计积分与历史一致；token 未过期（若过期按 §6.5 轮换） | 重新启用本地计划任务（脚本与文件均在） |
+| 阶段                        | 动作                                                                                                                                          | 验收标准                                                                                                                                     | 回滚                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Phase 0 基线**            | 记录当日 `user/balance` 的 `integral` / `tokenCoin`；备份 `D:\项目组\胖乖生活\`                                                                            | 基线数字落盘（如 2026-12-24：integral 108、tokenCoin 9644）                                                                                         | —                                |
+| **Phase 1 本地回归**          | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 19 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0                                                                              | 无需回滚                             |
+| **Phase 2 云端 dry-run**    | 推送仓库，配 Secret，Actions `Run workflow` `dry_run=true`                                                                                         | 日志出现 `acw_tc=true`、`user.userName`；artifact `cloud_result.json` 中 `mode=dry-run`、`status=ok`、`balance_before.integral` 等于基线；**无任何写接口调用** | 关闭 workflow 文件即可                 |
+| **Phase 3 云端实跑 1 天**      | `dry_run=false` 手动触发（建议在当天任务尚未做时，如早上 7 点前）                                                                                                  | `ok=true`、`status=ok`、`integral_delta>0` 或任务均已完成（`completedStatus` 回查）；`alipay.ok=true`；退出码 0                                            | 本地手动跑 `points_task_runner.py` 兜底 |
+| **Phase 4 启用定时 + 告警**     | 确认 `on.schedule` 生效；设 `PG_NOTIFY_WEBHOOK`（可选）                                                                                               | 连续 2 天 08:12 自动运行成功，artifact 可下载，state cache 有递增记录                                                                                       | 改 cron 为更晚时间或临时禁用                |
+| **Phase 5 下线本地 + 观察 7 天** | 删除 `schtasks` 任务；每天看一眼 `cloud_result.json`                                                                                                  | 7 天内无 `auth_expired`/连续 `captcha_blocked`；累计积分与历史一致；token 未过期（若过期按 §6.5 轮换）                                                              | 重新启用本地计划任务（脚本与文件均在）              |
 
 **触发 Phase 失败时的排查顺序**：退出码 2（账号配置）→ 退出码 1 且 `auth_expired`（token 过期，重新短信登录）→ `captcha_blocked`（风控，降低频率/换出口/暂停一天）→ `error`（看日志与 `inspect`）→ 用本地 `--dry-run` 复现。
 
@@ -556,50 +563,52 @@ sudo chmod 600 /etc/pangguai.env
 
 ## 9. 迁移注意事项与风险清单
 
-| # | 风险 / 注意点 | 影响 | 对策 |
-|---|---|---|---|
-| 1 | **GitHub Actions cron 是 UTC**，且可能延迟 5–20 分钟 | 想"早上 8 点整"跑不现实 | `12 0 * * *` 对应 08:12 CST；接受延迟；对每日重置任务无影响 |
-| 2 | **仓库 60 天无活动自动停用 schedule** | 定时悄无声息停掉 | 保持提交活动，或每 50 天手动 dispatch 一次；或改用青龙/VPS |
-| 3 | Secret 名称不允许小写点号等，且 Linux 环境变量**大小写敏感** | 写成 `PGSHACCOUNTS` 读不到 | GitHub Secret 用 `PGSH_ACCOUNTS`，workflow 里映射 `PgshAccounts: ${{ secrets.PGSH_ACCOUNTS }}`；青龙/VPS 必须精确写 `PgshAccounts`（或改用 `--accounts`） |
-| 4 | 把 token 提交进仓库 / 打进日志 | 凭证泄露 | `.gitignore` 排除 `pangguai_cookie*.txt`；日志只打 `前6...后4`；仓库用 private；`cloud_result.json` 不含 token 明文 |
-| 5 | **Actions runner 出口是 Azure 机房 IP（已实测被 WAF 拒）** | `/user/info` 返回 405 WAF 页，整次运行 `waf_blocked`，不是风控「概率」而是确定性拦截 | 配置 Secret `PG_PROXY_URL` 走国内出口代理；或改青龙/VPS/云函数（§10.1）。代码层不绕过、不伪造 |
-| 6 | 多账号并发 | 同 IP 并发特征、易关联 | `cloud_daily.py` 强制串行 + 5–15s 抖动；账号多时拆多个错峰任务而非并发 |
-| 7 | 风控/人机验证 | 硬闯会升级封控 | `captcha-retries` 默认 2 轮（65–125s），仍失败就放弃本账号；绝不接码/绕验证码 |
-| 8 | **token 过期**（无自动续期） | 某天起所有账号 `auth_expired` | 退出码 1 + 通知；人工 `pangguai_login.py` 短信登录 → 更新 Secret，约 1 分钟恢复 |
-| 9 | **638 视频任务云端做不了** | 每天少 20 分（最大单项） | 云端只做可上云部分；视频留在设备节点旁路；**不伪造 SSV 回调** |
-| 10 | `alipay` 渠道任务白名单很窄 | 尝试了不eligible的任务会返回 false | `ALIPAY_ATTEMPT_CODES={"9"}`、`ALIPAY_ATTEMPT_TYPES={605}`；不扩大尝试面；失败仅记录 |
-| 11 | App 版本 / 签名算法随版本变化 | 某次 App 更新后全量失败 | 版本在 `pangguai_api.DEFAULT_VERSION` 集中维护；先用本地 `--dry-run` 验证新版本号再改云端；保留 `--legacy-sign` 兜底 |
-| 12 | 时区 | Actions runner 默认 UTC，日志时间错乱 | workflow 与脚本均设 `TZ=Asia/Shanghai`；`generated_at` 固定 +08:00 |
-| 13 | 第三方依赖膨胀（PgshAutoHelper 需 httpx/loguru/Python≥3.13） | runner 需要 `pip install` 或 `uv sync`，青龙可能装不上 | `cloud_daily.py` **纯标准库**，`setup-python` 后直接跑，零安装失败面 |
-| 14 | 误用 `--all-types` / `--try-ad` | 404/405 WAF 页、无效请求增多、风控升级 | 云端 workflow 默认不传；需要时手动 dispatch 临时调 `--log-level DEBUG` 观察 |
-| 15 | Actions 免费额度（private 仓库 2000 分钟/月） | 多账号+风控退避可能单次 10 分钟+ | 控制账号数；`timeout-minutes: 30` 封顶；超 5 账号考虑自建 |
-| 16 | 青龙容器时区/无 git | cron 时间偏 8 小时、`git pull` 失败 | 脚本内 `export TZ=Asia/Shanghai`；不依赖自动更新（`PG_AUTO_UPDATE` 默认关） |
-| 17 | 重复运行/手动补跑 | 担心重复扣费或重复提交 | 接口幂等 + 回查已完成跳过（§5.5）；`concurrency` 防并发 |
-| 18 | **合规边界** | 广告/支付/邀请类任务有真实业务核验 | 不刷支付类（银联）、不伪造广告回调、不刷邀请；只做 App 内"点一下即领"的日常任务 |
+| #  | 风险 / 注意点                                           | 影响                                                           | 对策                                                                                                                                      |
+| -- | -------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | **GitHub Actions cron 是 UTC**，且可能延迟 5–20 分钟        | 想"早上 8 点整"跑不现实                                               | `12 0 * * *` 对应 08:12 CST；接受延迟；对每日重置任务无影响                                                                                               |
+| 2  | **仓库 60 天无活动自动停用 schedule**                        | 定时悄无声息停掉                                                     | 保持提交活动，或每 50 天手动 dispatch 一次；或改用青龙/VPS                                                                                                  |
+| 3  | Secret 名称不允许小写点号等，且 Linux 环境变量**大小写敏感**            | 写成 `PGSHACCOUNTS` 读不到                                        | GitHub Secret 用 `PGSH_ACCOUNTS`，workflow 里映射 `PgshAccounts: ${{ secrets.PGSH_ACCOUNTS }}`；青龙/VPS 必须精确写 `PgshAccounts`（或改用 `--accounts`） |
+| 4  | 把 token 提交进仓库 / 打进日志                               | 凭证泄露                                                         | `.gitignore` 排除 `pangguai_cookie*.txt`；日志只打 `前6...后4`；仓库用 private；`cloud_result.json` 不含 token 明文                                       |
+| 5  | **Actions runner 出口是 Azure 机房 IP（已实测被 WAF 拒）**     | `/user/info` 返回 405 WAF 页，整次运行 `waf_blocked`，不是风控「概率」而是确定性拦截 | 配置 Secret `PG_PROXY_URL` 走国内出口代理；或改青龙/VPS/云函数（§10.1）。代码层不绕过、不伪造                                                                         |
+| 6  | 多账号并发                                              | 同 IP 并发特征、易关联                                                | `cloud_daily.py` 强制串行 + 5–15s 抖动；账号多时拆多个错峰任务而非并发                                                                                        |
+| 7  | 风控/人机验证                                            | 硬闯会升级封控                                                      | `captcha-retries` 默认 2 轮（65–125s），仍失败就放弃本账号；绝不接码/绕验证码                                                                                   |
+| 8  | **token 过期**（无自动续期）                                | 某天起所有账号 `auth_expired`                                       | 退出码 1 + 通知；人工 `pangguai_login.py` 短信登录 → 更新 Secret，约 1 分钟恢复                                                                             |
+| 9  | **638 视频任务云端做不了**                                  | 每天少 20 分（最大单项）                                               | 云端只做可上云部分；视频留在设备节点旁路；**不伪造 SSV 回调**                                                                                                     |
+| 10 | `alipay` 渠道任务白名单很窄                                 | 尝试了不eligible的任务会返回 false                                     | `ALIPAY_ATTEMPT_CODES={"9"}`、`ALIPAY_ATTEMPT_TYPES={605}`；不扩大尝试面；失败仅记录                                                                  |
+| 11 | App 版本 / 签名算法随版本变化                                 | 某次 App 更新后全量失败                                               | 版本在 `pangguai_api.DEFAULT_VERSION` 集中维护；先用本地 `--dry-run` 验证新版本号再改云端；保留 `--legacy-sign` 兜底                                               |
+| 12 | 时区                                                 | Actions runner 默认 UTC，日志时间错乱                                 | workflow 与脚本均设 `TZ=Asia/Shanghai`；`generated_at` 固定 +08:00                                                                              |
+| 13 | 第三方依赖膨胀（PgshAutoHelper 需 httpx/loguru/Python≥3.13） | runner 需要 `pip install` 或 `uv sync`，青龙可能装不上                  | `cloud_daily.py` **纯标准库**，`setup-python` 后直接跑，零安装失败面                                                                                    |
+| 14 | 误用 `--all-types` / `--try-ad`                      | 404/405 WAF 页、无效请求增多、风控升级                                    | 云端 workflow 默认不传；需要时手动 dispatch 临时调 `--log-level DEBUG` 观察                                                                              |
+| 15 | Actions 免费额度（private 仓库 2000 分钟/月）                 | 多账号+风控退避可能单次 10 分钟+                                          | 控制账号数；`timeout-minutes: 30` 封顶；超 5 账号考虑自建                                                                                               |
+| 16 | 青龙容器时区/无 git                                       | cron 时间偏 8 小时、`git pull` 失败                                  | 脚本内 `export TZ=Asia/Shanghai`；不依赖自动更新（`PG_AUTO_UPDATE` 默认关）                                                                             |
+| 17 | 重复运行/手动补跑                                          | 担心重复扣费或重复提交                                                  | 接口幂等 + 回查已完成跳过（§5.5）；`concurrency` 防并发                                                                                                  |
+| 18 | **合规边界**                                           | 广告/支付/邀请类任务有真实业务核验                                           | 不刷支付类（银联）、不伪造广告回调、不刷邀请；只做 App 内"点一下即领"的日常任务                                                                                             |
 
 ---
 
 ## 10. 验证记录（2026-12-24 实测）
 
-| 项 | 结果 |
-|---|---|
-| 离线单元测试 `python -m unittest test_pangguai_live.py` | 19 项全 `OK`（约 4.8s；覆盖熊猫账密/白名单 JSON、冒号与空格两种 TXT 解析、API 提取端到端、HTTP 代理 CONNECT 主动 Basic 认证、SOCKS5 账密握手与错误密码拒绝、API 模式自动换 IP 重试策略） |
-| 熊猫代理 + 真实账号端到端只读实测（2026-12-24 17:0x） | 通过其 `glip` API 提取 IP → `resolve_proxy_from_api` → `PG_PROXY_URL` → 走代理请求：`egress_ip=182.96.195.242`（代理的国内住宅 IP，非本机/非 Azure）、`acw_tc` 获取成功、`user/info` 返回 `Baba`（id `1012099316619150228`）、`balance` 积分 `108` / `tokenCoin` `9644` / `cumulateIntegral` `52635`、`task/list(4)` 返回 2 条。**证明熊猫代理可解决 WAF 405 拦截** |
-| `cloud_daily.py` dry-run | `ok=true, mode="dry-run", accounts_ok=1, status="ok"`，退出码 0 |
-| `cloud_daily.py` 实跑（非 dry-run，2026-12-24 15:50） | `mode="run", ok=true, status="ok", integral_delta=0`，退出码 0；当日任务此前已全部完成，`runner={total:9, skipped_done:9, executed:0}`；`acw_tc=true`；`balance_before == balance_after == {integral:108, tokenCoin:9644, cumulateIntegral:52635}`；alipay：605 两条均已 done 跳过，`taskCode="9"`（看广告得积分）`task/completed` 返回 false；`cloud_state.json` 记录 `status=ok, integral_after=108` |
-| Git 本地仓库 | `git init -b main`，提交 `fa62fde`（15 文件）+ `928d531`（`.gitattributes` 强制 sh/py/yml/md 为 LF）；`pangguai_cookie.txt` / `cloud_state.json` / `cloud_result.json` / `*.apk` 均被 `.gitignore` 忽略，未入库 |
-| alipay 渠道 `task/list` | 返回 7 条任务（养小企鹅 605、猜价格 611、任务广告 611、看广告得积分 630、玩游戏 630、做任务赚积分 614 等） |
-| alipay `task/completed` 605「养小企鹅赚积分」 | 返回 true 并自动到账，`integral` 107 → 108 |
-| `bootstrap_acw_tc()` | 成功拿到 `acw_tc=...` 并合并进 Cookie |
-| `balance()` | `{'tokenCoin': 9644, 'integral': 108, 'integralAmount': '0.27', ...}` |
-| `integralCaptcha/isCaptcha` | 返回 `False`（当前未触发风控） |
-| 签到 | +2（activityId 由 `signInAcList` 动态取得；当日累计 2，连续 1 天） |
-| 安卓渠道任务（`--all-types` 当天） | `task/completed` 成功 4 项：发帖送硬币(644) +1 硬币、0.1元领大牌猫粮(605) +2、进群领200积分(605) +1、低价抢 iPhone 17PM(605) +2 |
-| 638 看视频（真机手工） | 5/5 完成，每次 +4，`dailyEarnIntegral` 7 → 27/30 |
-| 不可接口完成（记录在案） | 638/637 需广告 SSV；642/623/627/643 `task/completed=false`；604 部分 HTTP 405（阿里 WAF 页）；4 银联需 SDK；1 活动页不可 |
-| GitHub Actions 首次运行（run #1，2026-12-24 16:34 CST） | `failed`，20s；离线自测通过，`Run cloud_daily` 步 exit 1；写回 `status/latest.json` 显示 `status=error, acw_tc=false, ok=false`，错误 `/user/info 返回非 JSON（HTTP 405）` 带 `data-spm`（阿里 WAF 页）；artifact `pangguai-cloud-result-51546624677`（846 B）已生成。详见 §10.1 |
-| GitHub Actions 修复后复跑（run #2，16:45 CST） | `failed`，21s（预期内：仍未配代理）；`status=waf_blocked, waf_blocked=true, proxy_configured=false, egress_ip=4.242.28.23`（Microsoft Azure 境外 IP），错误附带可操作修复指引；artifact `pangguai-cloud-result-51548494925`（1.14 KB）。证明诊断链路与状态回写全部生效 |
-| GitHub Actions 第三次运行（run #3，16:48 CST，commit `31d87ce`） | 验证 `runs-on: ${{ vars.PG_RUNNER \|\| 'ubuntu-latest' }}` 表达式可用（工作流正常执行未报解析错）；`egress_ip=52.154.20.1`（Azure 境外段），仍 `waf_blocked`，符合「未配代理/未切自建 runner」的预期 |
+| 项                                                       | 结果                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 离线单元测试 `python -m unittest test_pangguai_live.py`       | 19 项全 `OK`（约 4.8s；覆盖熊猫账密/白名单 JSON、冒号与空格两种 TXT 解析、API 提取端到端、HTTP 代理 CONNECT 主动 Basic 认证、SOCKS5 账密握手与错误密码拒绝、API 模式自动换 IP 重试策略）                                                                                                                                                                                                                                  |
+| 熊猫代理 + 真实账号端到端只读实测（2026-12-24 17:0x）                    | 通过其 `glip` API 提取 IP → `resolve_proxy_from_api` → `PG_PROXY_URL` → 走代理请求：`egress_ip=182.96.195.242`（代理的国内住宅 IP，非本机/非 Azure）、`acw_tc` 获取成功、`user/info` 返回 `Baba`（id `1012099316619150228`）、`balance` 积分 `108` / `tokenCoin` `9644` / `cumulateIntegral` `52635`、`task/list(4)` 返回 2 条。**证明熊猫代理可解决 WAF 405 拦截**                                                 |
+| `cloud_daily.py` dry-run                                | `ok=true, mode="dry-run", accounts_ok=1, status="ok"`，退出码 0                                                                                                                                                                                                                                                                                                   |
+| `cloud_daily.py` 实跑（非 dry-run，2026-12-24 15:50）         | `mode="run", ok=true, status="ok", integral_delta=0`，退出码 0；当日任务此前已全部完成，`runner={total:9, skipped_done:9, executed:0}`；`acw_tc=true`；`balance_before == balance_after == {integral:108, tokenCoin:9644, cumulateIntegral:52635}`；alipay：605 两条均已 done 跳过，`taskCode="9"`（看广告得积分）`task/completed` 返回 false；`cloud_state.json` 记录 `status=ok, integral_after=108` |
+| Git 本地仓库                                                | `git init -b main`，提交 `fa62fde`（15 文件）+ `928d531`（`.gitattributes` 强制 sh/py/yml/md 为 LF）；`pangguai_cookie.txt` / `cloud_state.json` / `cloud_result.json` / `*.apk` 均被 `.gitignore` 忽略，未入库                                                                                                                                                                    |
+| alipay 渠道 `task/list`                                   | 返回 7 条任务（养小企鹅 605、猜价格 611、任务广告 611、看广告得积分 630、玩游戏 630、做任务赚积分 614 等）                                                                                                                                                                                                                                                                                           |
+| alipay `task/completed` 605「养小企鹅赚积分」                    | 返回 true 并自动到账，`integral` 107 → 108                                                                                                                                                                                                                                                                                                                            |
+| `bootstrap_acw_tc()`                                    | 成功拿到 `acw_tc=...` 并合并进 Cookie                                                                                                                                                                                                                                                                                                                                 |
+| `balance()`                                             | `{'tokenCoin': 9644, 'integral': 108, 'integralAmount': '0.27', ...}`                                                                                                                                                                                                                                                                                         |
+| `integralCaptcha/isCaptcha`                             | 返回 `False`（当前未触发风控）                                                                                                                                                                                                                                                                                                                                           |
+| 签到                                                      | +2（activityId 由 `signInAcList` 动态取得；当日累计 2，连续 1 天）                                                                                                                                                                                                                                                                                                            |
+| 安卓渠道任务（`--all-types` 当天）                                | `task/completed` 成功 4 项：发帖送硬币(644) +1 硬币、0.1元领大牌猫粮(605) +2、进群领200积分(605) +1、低价抢 iPhone 17PM(605) +2                                                                                                                                                                                                                                                           |
+| 638 看视频（真机手工）                                           | 5/5 完成，每次 +4，`dailyEarnIntegral` 7 → 27/30                                                                                                                                                                                                                                                                                                                    |
+| 不可接口完成（记录在案）                                            | 638/637 需广告 SSV；642/623/627/643 `task/completed=false`；604 部分 HTTP 405（阿里 WAF 页）；4 银联需 SDK；1 活动页不可                                                                                                                                                                                                                                                            |
+| GitHub Actions 首次运行（run #1，2026-12-24 16:34 CST）        | `failed`，20s；离线自测通过，`Run cloud_daily` 步 exit 1；写回 `status/latest.json` 显示 `status=error, acw_tc=false, ok=false`，错误 `/user/info 返回非 JSON（HTTP 405）` 带 `data-spm`（阿里 WAF 页）；artifact `pangguai-cloud-result-51546624677`（846 B）已生成。详见 §10.1                                                                                                                    |
+| GitHub Actions 修复后复跑（run #2，16:45 CST）                  | `failed`，21s（预期内：仍未配代理）；`status=waf_blocked, waf_blocked=true, proxy_configured=false, egress_ip=4.242.28.23`（Microsoft Azure 境外 IP），错误附带可操作修复指引；artifact `pangguai-cloud-result-51548494925`（1.14 KB）。证明诊断链路与状态回写全部生效                                                                                                                                        |
+| GitHub Actions 第三次运行（run #3，16:48 CST，commit `31d87ce`） | 验证 `runs-on: ${{ vars.PG_RUNNER \|\| 'ubuntu-latest' }}` 表达式可用（工作流正常执行未报解析错）；`egress_ip=52.154.20.1`（Azure 境外段），仍 `waf_blocked`，符合「未配代理/未切自建 runner」的预期                                                                                                                                                                                                       |
+| GitHub Actions 配好熊猫代理后验证（run #6，17:20 CST，run id `51554218973`，commit `1790798`） | **成功 `conclusion=success`**（job 全程约 50s，`Run cloud_daily` 24s，17:20:10→17:20:34）；19 项离线自测通过；`status/latest.json`：`ok=true, status="ok", acw_tc=true, proxy_configured=true, proxy_source="api", proxy_masked="http://xmdl72e2:***@42.58.35.183:21724"`，真实出口 `egress_ip=42.58.35.183`（熊猫国内节点）；账号 `Baba`，`balance_before=balance_after={integral:108, tokenCoin:9644, cumulateIntegral:52635}`，`integral_delta=0`（当日任务与签到已在本地完成：签到 `already_signed=true`、9 个任务全部 `skipped_done`、alipay 605 已 done）；artifact `pangguai-cloud-result-51554218973`（3009 B，`sha256:4f34f4cd…ebc117`）已下载解压核对与 `status/latest.json` 一致 |
+
 
 ### 10.1 首次云端运行实测：境外 IP 被 WAF 拦截与修复
 
@@ -756,6 +765,7 @@ python -c "from cloud_daily import resolve_proxy_from_api, mask_proxy; print(mas
 能输出 `http://你的账号:***@某IP:端口` 且 `status/latest.json` 后续 `egress_ip` 变为该国内 IP，即代表熊猫代理链路打通。
 
 ---
+
 
 ## 11. 后续可做（不在本次范围）
 
