@@ -1,25 +1,413 @@
 {
-  "ok": false,
-  "generated_at": "2026-12-24T17:09:42+08:00",
+  "ok": true,
+  "generated_at": "2026-12-24T17:20:08+08:00",
   "mode": "run",
   "accounts_total": 1,
-  "accounts_ok": 0,
-  "accounts_failed": 1,
+  "accounts_ok": 1,
+  "accounts_failed": 0,
   "accounts": [
     {
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-24T17:09:42+08:00",
-      "status": "waf_blocked",
-      "ok": false,
-      "acw_tc": false,
-      "error": "初始化失败: PangguaiNetworkError: /user/info 返回非 JSON（HTTP 405）: '<!doctypehtml><html lang=\"zh-cn\"><meta charset=\"utf-8\"><meta http-equiv=\"X-UA-Compatible\"content=\"IE=edge,chrome=1\"><meta name=\"data-spm\"content=\"a3c0e\"><title>405</title><style>a,body,div,h2,html,p{m' | 命中阿里云 WAF 出口 IP 拦截（典型于 GitHub Actions 境外 runner）；修复：配置 Secret PG_PROXY_URL 指向国内出口代理，或改用国内节点（青龙面板/VPS/云函数），详见 README_云端自动执行方案.md「境外 IP 与 WAF」章节",
-      "waf_blocked": true
+      "started_at": "2026-12-24T17:20:10+08:00",
+      "status": "ok",
+      "ok": true,
+      "acw_tc": true,
+      "user": {
+        "userName": "Baba",
+        "id": "1012099316619150228"
+      },
+      "balance_before": {
+        "integral": 108,
+        "tokenCoin": 9644,
+        "cumulateIntegral": 52635
+      },
+      "runner": {
+        "total": 9,
+        "skipped_done": 9,
+        "executed": 0,
+        "succeeded": 0,
+        "failed": 0,
+        "reward_gained": 0,
+        "adapter": {
+          "token_masked": "dc93****7a21",
+          "signin": {
+            "activities": [
+              {
+                "id": 900001,
+                "status": 10,
+                "startTime": "2026-05-21T01:21:14.000+00:00",
+                "endTime": "2026-05-21T01:21:14.000+00:00",
+                "cycle": 5,
+                "signInDays": null,
+                "signInToday": null,
+                "cycleCumulatives": [
+                  {
+                    "day": 1,
+                    "amount": 2
+                  },
+                  {
+                    "day": 2,
+                    "amount": 3
+                  },
+                  {
+                    "day": 3,
+                    "amount": 4
+                  },
+                  {
+                    "day": 4,
+                    "amount": 5
+                  },
+                  {
+                    "day": 5,
+                    "amount": 6
+                  }
+                ]
+              }
+            ],
+            "already_signed": true,
+            "did_signin": false,
+            "activity_id": null,
+            "result": null,
+            "errors": []
+          },
+          "skipped": [
+            {
+              "taskCode": "fe93d880-e3a8-4f50-85dc-59899f9e4a91",
+              "title": "邀请好友签到送积分",
+              "taskType": 642,
+              "taskTypeName": "COMMUNITY_INVITE_FRIENDS",
+              "awardNumber": 2,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "2c7b6b79-72a0-4360-b109-7aeeac040b92",
+              "title": "每周领800积分",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "957a9885-bd54-484c-9231-ef8101673d8e",
+              "title": "领养你的小企鹅",
+              "taskType": 627,
+              "taskTypeName": "TYPE_627",
+              "awardNumber": 10,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "79edd009-d558-409d-be0a-f92ebb9006dd",
+              "title": "下AI软件，赚大额现金",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "bcf97925-b83d-4513-a663-58071b87c99c",
+              "title": "领美团外卖大额神券",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "65e5fcfc-9ddd-4966-ab0c-0eb470f12d4e",
+              "title": "刷微博赚设备券",
+              "taskType": 643,
+              "taskTypeName": "TYPE_643",
+              "awardNumber": 1,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "1743da48-4526-4ce3-895f-e485f830d25b",
+              "title": "领胖乖专享外卖券",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            },
+            {
+              "taskCode": "02388d14-3ab5-43fc-b709-108b371fb6d8",
+              "title": "完善个人信息",
+              "taskType": 623,
+              "taskTypeName": "TYPE_623",
+              "awardNumber": 5,
+              "reason": "unknown_task_type（可加 --all-types 尝试）"
+            }
+          ],
+          "rewards_claimed_points": 0,
+          "rewards": [],
+          "tasks_after": [
+            {
+              "taskCode": "c840f463-bbd8-4b87-bce5-a71a3675f115",
+              "title": "发帖送硬币",
+              "taskType": 644,
+              "taskTypeName": "SEND_POST_REWARD_COIN",
+              "awardNumber": 1,
+              "completedStatus": 1,
+              "completedFreq": 1,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "fe93d880-e3a8-4f50-85dc-59899f9e4a91",
+              "title": "邀请好友签到送积分",
+              "taskType": 642,
+              "taskTypeName": "COMMUNITY_INVITE_FRIENDS",
+              "awardNumber": 2,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": 2,
+              "done": false
+            },
+            {
+              "taskCode": "2c7b6b79-72a0-4360-b109-7aeeac040b92",
+              "title": "每周领800积分",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": -1,
+              "done": false
+            },
+            {
+              "taskCode": "957a9885-bd54-484c-9231-ef8101673d8e",
+              "title": "领养你的小企鹅",
+              "taskType": 627,
+              "taskTypeName": "TYPE_627",
+              "awardNumber": 10,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": false
+            },
+            {
+              "taskCode": "8484171a-ac40-406a-abac-7090831a92e4",
+              "title": "0.1元领大牌猫粮",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 2,
+              "completedStatus": 1,
+              "completedFreq": 1,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "79edd009-d558-409d-be0a-f92ebb9006dd",
+              "title": "下AI软件，赚大额现金",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": -1,
+              "done": false
+            },
+            {
+              "taskCode": "bcf97925-b83d-4513-a663-58071b87c99c",
+              "title": "领美团外卖大额神券",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": false
+            },
+            {
+              "taskCode": "13277c72-b38e-4d8e-9516-d2f04c663a8b",
+              "title": "进群领200积分",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 1,
+              "completedStatus": 1,
+              "completedFreq": 1,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "1e66f2bc-5f93-4c1d-ad1b-ff0171eb5f15",
+              "title": "低价抢iPhone 17PM",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 2,
+              "completedStatus": 1,
+              "completedFreq": 1,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "48b28809-393c-49c8-9852-e86c2b0da0c1",
+              "title": "浏览胖乖商城",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 1,
+              "completedStatus": 1,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "75dc2d16-dd46-4123-90a2-9e4c7219ae71",
+              "title": "看视频赚积分",
+              "taskType": 638,
+              "taskTypeName": "REWARD_VIDEO_2",
+              "awardNumber": 4,
+              "completedStatus": 1,
+              "completedFreq": 5,
+              "dailyTaskLimit": 5,
+              "done": true
+            },
+            {
+              "taskCode": "65e5fcfc-9ddd-4966-ab0c-0eb470f12d4e",
+              "title": "刷微博赚设备券",
+              "taskType": 643,
+              "taskTypeName": "TYPE_643",
+              "awardNumber": 1,
+              "completedStatus": 0,
+              "completedFreq": null,
+              "dailyTaskLimit": 1,
+              "done": false
+            },
+            {
+              "taskCode": "1743da48-4526-4ce3-895f-e485f830d25b",
+              "title": "领胖乖专享外卖券",
+              "taskType": 604,
+              "taskTypeName": "TYPE_604",
+              "awardNumber": 0,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": 2,
+              "done": false
+            },
+            {
+              "taskCode": "90a0dceb-8b89-4c5a-b08d-60cf43b9a0c8",
+              "title": "0元抢价值300元超吃卡",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 2,
+              "completedStatus": 1,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "02388d14-3ab5-43fc-b709-108b371fb6d8",
+              "title": "完善个人信息",
+              "taskType": 623,
+              "taskTypeName": "TYPE_623",
+              "awardNumber": 5,
+              "completedStatus": 0,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": false
+            },
+            {
+              "taskCode": "d798d2e3-7c16-4b5d-9e6d-4b8214ebf2e5",
+              "title": "0元领学生必备资源包",
+              "taskType": 605,
+              "taskTypeName": "TYPE_605",
+              "awardNumber": 1,
+              "completedStatus": 1,
+              "completedFreq": 0,
+              "dailyTaskLimit": 1,
+              "done": true
+            },
+            {
+              "taskCode": "7",
+              "title": "打开通知功能",
+              "taskType": 7,
+              "taskTypeName": "MSG_NOTIFY",
+              "awardNumber": 10,
+              "completedStatus": 1,
+              "completedFreq": null,
+              "dailyTaskLimit": 0,
+              "done": true
+            }
+          ],
+          "tasks_total": 17,
+          "tasks_done": 9,
+          "tasks_pending": 8,
+          "daily_stats": {
+            "dailyEarnIntegral": 30,
+            "dailyUnearnedIntegral": 26159,
+            "ratio": "5%",
+            "horseRaceLamps": [
+              "每月积分榜第1名获得全年免单权益",
+              "积分在下单可抵扣现金使用",
+              "积分可超值兑换影音会员、出行优惠等福利"
+            ]
+          }
+        }
+      },
+      "alipay": {
+        "ok": true,
+        "channel": "alipay",
+        "executed": 1,
+        "succeeded": 0,
+        "skipped": [
+          {
+            "taskCode": "01077405-3fff-4dca-9945-62ea75ec1c41",
+            "title": "养小企鹅赚积分",
+            "type": 605,
+            "reason": "done"
+          },
+          {
+            "taskCode": "8484171a-ac40-406a-abac-7090831a92e4",
+            "title": "0.1元领大牌猫粮",
+            "type": 605,
+            "reason": "done"
+          },
+          {
+            "taskCode": "b2a56e19-5690-416a-98aa-42e21b82d16c",
+            "title": "猜价格得积分",
+            "type": 611,
+            "reason": "not_whitelisted"
+          },
+          {
+            "taskCode": "dbb86c4f-0e1c-47cf-8cdd-5f77dba255f1",
+            "title": "支付宝_任务广告",
+            "type": 611,
+            "reason": "not_whitelisted"
+          },
+          {
+            "taskCode": "dc18b525-f679-47d8-805a-e331f8f3341d",
+            "title": "玩游戏得积分",
+            "type": 630,
+            "reason": "not_whitelisted"
+          },
+          {
+            "taskCode": "1c7eebd4-3d5f-4fd3-b818-1c97da38cc6d",
+            "title": "做任务赚积分",
+            "type": 614,
+            "reason": "not_whitelisted"
+          }
+        ],
+        "items": [
+          {
+            "taskCode": "9",
+            "title": "看广告得积分",
+            "type": 630,
+            "ok": false,
+            "result": false
+          }
+        ]
+      },
+      "balance_after": {
+        "integral": 108,
+        "tokenCoin": 9644,
+        "cumulateIntegral": 52635
+      },
+      "integral_delta": 0,
+      "finished_at": "2026-12-24T17:20:34+08:00"
     }
   ],
-  "proxy_configured": false,
-  "proxy_source": "none",
-  "proxy_masked": "",
-  "egress_ip": "51.57.153.102"
+  "proxy_configured": true,
+  "proxy_source": "api",
+  "proxy_masked": "http://xmdl72e2:***@42.58.35.183:21724",
+  "egress_ip": "42.58.35.183"
 }
