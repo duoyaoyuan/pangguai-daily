@@ -230,6 +230,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 | 触发方式 | 配置 | 说明 |
 |---|---|---|
 | 定时 | `on.schedule: - cron: "12 0 * * *"` | **Actions cron 是 UTC**，`00:12 UTC` = 北京时间 `08:12`；避开整点高峰；GitHub 调度可能延迟 5–20 分钟（高负载时更久），对每日任务无影响 |
+| 推送 | `on.push: branches: [main], paths-ignore: ["status/**"]` | 首次入库 / 代码更新即跑一次（等价手动 dispatch）；机器人回写 `status/` 的提交不触发，避免循环 |
 | 手动 | `workflow_dispatch.inputs.dry_run`、`log_level` | 首次上线、变更后验证用；`dry_run=true` 只读巡检 |
 | 外部触发 | `repository_dispatch` 或 `workflow_dispatch` REST | 可接自己的监控/面板，按需 |
 | 防重入 | `concurrency: group: pangguai-cloud-daily, cancel-in-progress: false` | 同一时刻只跑一个实例，手动触发和定时撞车时排队而不是取消 |
