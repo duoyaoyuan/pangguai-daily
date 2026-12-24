@@ -33,6 +33,7 @@ import json
 import logging
 import os
 import random
+import re
 import sys
 import time
 import urllib.parse
@@ -82,15 +83,25 @@ def account_key(token: str) -> str:
 
 
 def probe_egress() -> str:
-    """诊断用：查询本次运行的公网出口 IP（仅 IP 文本，不含任何凭证）。"""
-    try:
-        req = urllib.request.Request(
-            "https://api.ipify.org?format=text", headers={"User-Agent": "curl/8"}
-        )
-        with pg._urlopen(req, 8.0) as resp:
-            return resp.read(64).decode("utf-8", errors="replace").strip()
-    except Exception as exc:  # noqa: BLE001
-        return f"probe_failed: {type(exc).__name__}"
+    """诊断用：查询本次运行的公网出口 IP（经当前配置的代理/直连）。
+
+    依次尝试多个回显端点：国内代理线路常屏蔽境外 ipify，因此加入国内可达的 myip.ipip.net。
+    """
+    for url in (
+        "https://myip.ipip.net",
+        "https://api-ipv4.ip.sb/ip",
+        "https://ifconfig.me/ip",
+    ):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
+            with pg._urlopen(req, 10.0) as resp:
+                text = resp.read(512).decode("utf-8", errors="replace").strip()
+            m = re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", text)
+            if m:
+                return m.group(0)
+        except Exception:  # noqa: BLE001
+            continue
+    return "probe_failed"
 
 
 _DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -141,9 +152,9 @@ def parse_proxy_from_payload(text: str, protocol: str = "http", auth: str = "") 
     elif isinstance(data, list) and data:
         items = data
     else:
-        # 非 JSON 按纯文本处理，跳过空行与错误说明
+        # 非 JSON 按纯文本处理，保留整行（可能是 "ip:port account password" 三段空格分隔）
         for line in raw.splitlines():
-            line = line.strip().split()[0] if line.strip() else ""
+            line = line.strip()
             if line and ":" in line and not line.lower().startswith(("code", "msg", "err")):
                 items.append(line)
                 break
@@ -167,6 +178,14 @@ def parse_proxy_from_payload(text: str, protocol: str = "http", auth: str = "") 
     s = str(first).strip()
     if "://" in s:
         return s
+    tokens = s.split()
+    if len(tokens) >= 3 and ":" in tokens[0]:
+        # 熊猫 TXT「返回账号密码」实测格式：ip:port account password
+        host_port = tokens[0]
+        u, _, p = (auth.partition(":") if auth else (tokens[1], "", tokens[2]))
+        return (
+            f"{scheme}://{urllib.parse.quote(u, safe='')}:{urllib.parse.quote(p, safe='')}@{host_port}"
+        )
     parts = s.split(":")
     if len(parts) >= 4:
         return f"{scheme}://{parts[2]}:{parts[3]}@{parts[0]}:{parts[1]}"
@@ -205,6 +224,7 @@ def ensure_proxy(args: argparse.Namespace, summary: Dict[str, Any]) -> None:
                 source = "api_failed"
     if chosen:
         os.environ["PG_PROXY_URL"] = chosen
+    _PROXY_SOURCE_HOLDER["value"] = source
     summary["proxy_configured"] = bool(chosen)
     summary["proxy_source"] = source
     summary["proxy_masked"] = mask_proxy(chosen)
@@ -325,6 +345,47 @@ def alipay_tasks(client: pg.PangguaiClient, args: argparse.Namespace, log) -> Di
 
 
 def run_account(token: str, phone_brand: str, args: argparse.Namespace) -> Dict[str, Any]:
+    """按账号执行；当出口来自代理提取 API 时，若首轮因节点超时/WAF 失败，自动换一个新提取的 IP 重试。"""
+    entry = _run_account_once(token, phone_brand, args)
+    max_swaps = max(0, int(getattr(args, "proxy_retries", 2) or 0))
+    api_mode = (summary_proxy_source() == "api") and bool(os.environ.get("PG_PROXY_API_URL", "").strip())
+    swaps = 0
+    while (
+        api_mode
+        and swaps < max_swaps
+        and not entry.get("ok")
+        and entry.get("status") in ("error", "waf_blocked")
+    ):
+        swaps += 1
+        logger.info(
+            "[账号 %s] 首次经代理失败（%s），重新提取新代理 IP 重试（第 %d/%d 次换 IP）",
+            entry.get("account"), entry.get("status"), swaps, max_swaps,
+        )
+        time.sleep(random.uniform(2, 5))
+        try:
+            new_proxy = resolve_proxy_from_api(
+                os.environ["PG_PROXY_API_URL"].strip(),
+                protocol=getattr(args, "proxy_protocol", "http"),
+                auth=os.environ.get("PG_PROXY_AUTH", ""),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("重新提取代理失败: %s: %s", type(exc).__name__, exc)
+            continue
+        os.environ["PG_PROXY_URL"] = new_proxy
+        entry = _run_account_once(token, phone_brand, args)
+    if swaps:
+        entry["proxy_retries_used"] = swaps
+    return entry
+
+
+_PROXY_SOURCE_HOLDER = {"value": "none"}
+
+
+def summary_proxy_source() -> str:
+    return _PROXY_SOURCE_HOLDER.get("value", "none")
+
+
+def _run_account_once(token: str, phone_brand: str, args: argparse.Namespace) -> Dict[str, Any]:
     key = account_key(token)
     log = logger.info
     started = datetime.now(TZ_CST).isoformat(timespec="seconds")
@@ -499,6 +560,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="只读巡检，不做任何写操作")
     p.add_argument("--proxy", default="", help="出口代理 URL，支持 http://user:pass@host:port 与 socks5://user:pass@host:port（默认读 PG_PROXY_URL）")
     p.add_argument("--proxy-api", default="", help="代理提取 API 地址（默认读环境变量 PG_PROXY_API_URL；兼容熊猫代理 JSON/TXT 返回）")
+    p.add_argument("--proxy-retries", type=int, default=int(os.environ.get("PG_PROXY_RETRIES", "2")),
+                   help="代理 API 模式下首轮失败时自动换 IP 重试的次数（默认 2，设 0 关闭）")
     p.add_argument("--proxy-protocol", default=os.environ.get("PG_PROXY_PROTOCOL", "http"),
                    choices=["http", "socks5", "socks5h"], help="代理 API 提取出的代理使用的协议（默认 http）")
     p.add_argument("--summary-out", default="", help="汇总 JSON 输出路径")

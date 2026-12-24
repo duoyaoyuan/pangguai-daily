@@ -25,7 +25,7 @@
 | `points_task_runner.py` | 执行层：`PangguaiAdapter`（签到 → `task/list` 合并 `supportPosition=4/1` 去重 → 按 `taskType` 策略 `task/completed` → `getTaskReward` → 回查验证）+ `Runner`（令牌桶 `TokenBucket` + 重试 `RetryPolicy`） | 否 |
 | `pangguai_login.py` | 凭证层：短信登录换 token（`common/isNeedCaptcha` → `common/sms/sendCode` → `user/reg`），写 `pangguai_cookie.txt` | 否（需要人收短信） |
 | `cloud_daily.py` | **云端编排层（本轮新增）**：账号来源解析（兼容青龙 `PgshAccounts`）、`acw_tc` 引导、风控轮询、调用上述执行层、alipay 渠道任务、前后余额对账、JSON 汇总、退出码 | 否 |
-| `test_pangguai_live.py` | 本地回环假服务端 16 项离线测试（含代理 API 解析与 SOCKS5 隧道） | 否 |
+| `test_pangguai_live.py` | 本地回环假服务端 19 项离线测试（含代理 API 解析、HTTP CONNECT 主动认证、SOCKS5 隧道、自动换 IP 重试） | 否 |
 | 真机 adb 手工流程（看图操作） | 638 看视频任务：`uiautomator dump` 找按钮 → `input tap` → 等倒计时 → 关广告 | **是** |
 
 ### 1.2 现有流程的手机依赖点
@@ -544,7 +544,7 @@ sudo chmod 600 /etc/pangguai.env
 | 阶段 | 动作 | 验收标准 | 回滚 |
 |---|---|---|---|
 | **Phase 0 基线** | 记录当日 `user/balance` 的 `integral` / `tokenCoin`；备份 `D:\项目组\胖乖生活\` | 基线数字落盘（如 2026-12-24：integral 108、tokenCoin 9644） | — |
-| **Phase 1 本地回归** | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 16 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0 | 无需回滚 |
+| **Phase 1 本地回归** | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 19 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0 | 无需回滚 |
 | **Phase 2 云端 dry-run** | 推送仓库，配 Secret，Actions `Run workflow` `dry_run=true` | 日志出现 `acw_tc=true`、`user.userName`；artifact `cloud_result.json` 中 `mode=dry-run`、`status=ok`、`balance_before.integral` 等于基线；**无任何写接口调用** | 关闭 workflow 文件即可 |
 | **Phase 3 云端实跑 1 天** | `dry_run=false` 手动触发（建议在当天任务尚未做时，如早上 7 点前） | `ok=true`、`status=ok`、`integral_delta>0` 或任务均已完成（`completedStatus` 回查）；`alipay.ok=true`；退出码 0 | 本地手动跑 `points_task_runner.py` 兜底 |
 | **Phase 4 启用定时 + 告警** | 确认 `on.schedule` 生效；设 `PG_NOTIFY_WEBHOOK`（可选） | 连续 2 天 08:12 自动运行成功，artifact 可下载，state cache 有递增记录 | 改 cron 为更晚时间或临时禁用 |
@@ -583,7 +583,8 @@ sudo chmod 600 /etc/pangguai.env
 
 | 项 | 结果 |
 |---|---|
-| 离线单元测试 `python -m unittest test_pangguai_live.py` | 16 项全 `OK`（约 1.8s；新增熊猫账密/白名单 JSON、TXT 解析、API 提取端到端、SOCKS5 账密握手与错误密码拒绝） |
+| 离线单元测试 `python -m unittest test_pangguai_live.py` | 19 项全 `OK`（约 4.8s；覆盖熊猫账密/白名单 JSON、冒号与空格两种 TXT 解析、API 提取端到端、HTTP 代理 CONNECT 主动 Basic 认证、SOCKS5 账密握手与错误密码拒绝、API 模式自动换 IP 重试策略） |
+| 熊猫代理 + 真实账号端到端只读实测（2026-12-24 17:0x） | 通过其 `glip` API 提取 IP → `resolve_proxy_from_api` → `PG_PROXY_URL` → 走代理请求：`egress_ip=182.96.195.242`（代理的国内住宅 IP，非本机/非 Azure）、`acw_tc` 获取成功、`user/info` 返回 `Baba`（id `1012099316619150228`）、`balance` 积分 `108` / `tokenCoin` `9644` / `cumulateIntegral` `52635`、`task/list(4)` 返回 2 条。**证明熊猫代理可解决 WAF 405 拦截** |
 | `cloud_daily.py` dry-run | `ok=true, mode="dry-run", accounts_ok=1, status="ok"`，退出码 0 |
 | `cloud_daily.py` 实跑（非 dry-run，2026-12-24 15:50） | `mode="run", ok=true, status="ok", integral_delta=0`，退出码 0；当日任务此前已全部完成，`runner={total:9, skipped_done:9, executed:0}`；`acw_tc=true`；`balance_before == balance_after == {integral:108, tokenCoin:9644, cumulateIntegral:52635}`；alipay：605 两条均已 done 跳过，`taskCode="9"`（看广告得积分）`task/completed` 返回 false；`cloud_state.json` 记录 `status=ok, integral_after=108` |
 | Git 本地仓库 | `git init -b main`，提交 `fa62fde`（15 文件）+ `928d531`（`.gitattributes` 强制 sh/py/yml/md 为 LF）；`pangguai_cookie.txt` / `cloud_state.json` / `cloud_result.json` / `*.apk` 均被 `.gitignore` 忽略，未入库 |
@@ -705,6 +706,8 @@ sudo chmod 600 /etc/pangguai.env
 
 把生成的 API 链接存为 Secret **`PG_PROXY_API_URL`**（形如 `http://...` 的长链接），workflow 已自动注入，无需改 yml。
 
+> **⚠ 务必检查链接里的 `count` 参数**：如果你生成的链接带 `count=200`（熊猫某些默认模板就是 200），**每次运行会一次提取并扣除 200 个 IP 额度**。把链接里的 `count=200` 改成 **`count=1`** 再保存为 Secret —— 我们每次只取一个代理。
+
 代码已按官方文档给出的返回样例适配（`cloud_daily.parse_proxy_from_payload`）：
 
 | 熊猫返回样例 | 代码拼出的 `PG_PROXY_URL` |
@@ -714,6 +717,7 @@ sudo chmod 600 /etc/pangguai.env
 | 同上但另配了 Secret `PG_PROXY_AUTH=user:pass` | `http://user:pass@113.94.123.104:28635` |
 | TXT `114.237.81.169:13748`（多行取第一行） | `http://114.237.81.169:13748` |
 | TXT `1.2.3.4:8080:myuser:mypass` | `http://myuser:mypass@1.2.3.4:8080` |
+| TXT `111.180.24.243:24864 xmdl72e2 xmdle7da`（**实测空格三段格式**：`ip:port 账号 密码`） | `http://账号:密码@111.180.24.243:24864`（账密直接来自返回行，无需再配 `PG_PROXY_AUTH`） |
 
 运行时自动完成的流程（`ensure_proxy()`）：
 
@@ -728,6 +732,18 @@ sudo chmod 600 /etc/pangguai.env
 2. **短效 IP 时效要盖住整个任务**：高效代理平均 5 分钟失效，而单账号正常 20–40 秒、一旦触发 `isCaptcha` 退避就要 65–125 秒/轮。**选静态/长效或独享代理最稳**；用高效短效 IP 若跑到一半掉线，本次会报网络错误（次日重跑即可，接口幂等），不要中途换 IP 续跑同一个账号。
 3. **隧道代理的「每次请求随机出口」反而可能触发风控**：本接口绑定登录态，一分钟内十几个请求来自十几个不同城市 IP，比固定 IP 更异常。所以熊猫里优先选**静态/长效固定 IP**（独享代理次之），隧道随机出口排在后面。
 4. **Secret 优先级与额度**：`PG_PROXY_URL` 优先于 `PG_PROXY_API_URL`。若两个都配了，代码不会调提取 API，避免白扣提取次数。另外 API 提取链接里含密钥参数，务必放 **Secret**（不是 Variable），不要提交进仓库。
+
+#### 实测结果（已用真实 API 链接 + 真实账号跑通只读链路）
+
+用你提供的 `glip` 链接（`count=1` 测试）与账密实测：
+
+1. API 返回 HTTP 200，TXT 内容为 **`111.180.24.243:24864 xmdl72e2 xmdle7da`**（`ip:port 账号 密码` 空格分隔，与你的 `returnAccount=2` 参数对应）。代码现已原生支持这种三段空格格式，无需额外配 `PG_PROXY_AUTH`。
+2. 通过该代理（`182.96.195.242:23425`）请求胖乖接口全部成功：出口 IP 变为 `182.96.195.242`、`acw_tc` 拿到、`user/info` 返回你的昵称 `Baba`、`balance` 积分 108、任务列表正常。**这证明熊猫代理完全能解决 GitHub Actions 的 WAF 405 问题。**
+3. 实测中也发现两个客户端细节问题并已修复：
+   - **Python `urllib` 在 HTTPS CONNECT 隧道上不会自动带 `Proxy-Authorization`**（首次不带认证直接收到 407 失败后不重试），表现为 407 `White list IP or account password not authorized`。已改为自定义 `_HttpTunnelConnection` 在第一次 CONNECT 请求里就主动发送 Basic 认证头（curl 验证账号密码本身是正确的）。
+   - **`api.ipify.org` 在熊猫代理线路上不可达**（节点到胖乖接口正常返回 200，但到境外 ipify 全部超时/502）。出口 IP 诊断 `probe_egress()` 已改为优先国内可达的 `https://myip.ipip.net`，再回退 `api-ipv4.ip.sb` 与 `ifconfig.me`。
+4. **节点稳定性与自动换 IP**：抽取 5 个节点测试，4 个对胖乖接口正常（最快 0.57s，慢的约 8s），1 个连接超时。短效动态节点有少量失败属正常，因此 `cloud_daily.py` 增加了自动换 IP 重试（`--proxy-retries`，默认 **2 次**）：在 **API 提取模式** 下，若首轮因网络错误/WAF 失败（`status=error/waf_blocked`），会自动重新提取一个新 IP 重试，并在 `entry.proxy_retries_used` 记录换 IP 次数。注意：登录态过期（`auth_expired`）或人机验证（`captcha_blocked`）**不会**换 IP 重试，不规避风控。
+5. **关于短效 IP 的使用方式**：你这条链接是短效动态 IP（节点有效期短）。对每日任务而言，只要单次运行（正常 20–40 秒）在 IP 有效期内跑完即可，上面实测 0.5–9 秒/请求完全够用；**不建议**把某一次提取到的固定 `IP:端口` 写死成 `PG_PROXY_URL`（几分钟后就失效），应使用方式 2 的 `PG_PROXY_API_URL` 每次现取。
 
 #### 本地先自检提取链接（1 分钟）
 

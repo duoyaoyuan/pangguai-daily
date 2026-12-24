@@ -10,7 +10,7 @@
 | `pangguai_api.py` | 协议层：`android_app` / `alipay` 双渠道签名、`bootstrap_acw_tc`、`balance`、`is_captcha`、`PG_PROXY_URL` 出口代理 |
 | `points_task_runner.py` | 执行层：签到 → 任务列表合并去重 → `task/completed` → `getTaskReward` → 回查 |
 | `pangguai_login.py` | 短信验证码登录换取 token（本地手动使用，不上云） |
-| `test_pangguai_live.py` | 本地回环假服务端 16 项离线测试（含代理 API 解析与 SOCKS5 隧道） |
+| `test_pangguai_live.py` | 本地回环假服务端 19 项离线测试（含代理 API 解析、CONNECT 主动认证、SOCKS5、换 IP 重试） |
 | `.github/workflows/pangguai-cloud-daily.yml` | 定时（00:12 UTC = 08:12 CST）+ push + 手动触发 |
 | `deploy/` | 青龙面板脚本、VPS cron 示例、`.gitignore` 模板 |
 | `README_云端自动执行方案.md` | 完整方案：架构、触发/调度/对接契约、迁移步骤、风险清单、PgshAutoHelper 可复用部分 |
@@ -25,6 +25,8 @@
 2. Actions → pangguai-cloud-daily → Run workflow（可勾 `dry_run` 只读巡检）。
 3. 运行结果：`status/latest.json`、`status/state.json`、Actions artifact `pangguai-cloud-result-*`、以及 Actions 日志。
 
+> **已实测验证**：用熊猫代理 `glip` API 提取的国内节点 + 账密，走 `PG_PROXY_API_URL` 代码路径请求胖乖接口全部成功（出口变为代理国内 IP、拿到 `acw_tc`、`user/info` 正常返回、积分/任务列表正常）。详见方案文档 §10.2。
+
 ## 境外 IP 与 WAF（实测）
 
 `userapi.qiekj.com` 前挂阿里云 WAF。GitHub Actions 托管 runner 的出口是美国/境外数据中心 IP，实测 `/slot/get` 不发 `acw_tc` 且 `/user/info` 直接返回 **HTTP 405 + 带 `data-spm` 的 WAF 拦截页**（`status` 标记为 `waf_blocked`）。本机国内家宽 IP 的同一份代码实跑正常（`ok=true`）。
@@ -33,7 +35,7 @@
 
 | 路径 | 做法 | 适用 |
 |---|---|---|
-| A. 出口代理（推荐，改动最小） | 固定入口配 Secret `PG_PROXY_URL`（支持 http / socks5 账密），或动态提取配 Secret `PG_PROXY_API_URL`（兼容熊猫代理账密 JSON/白名单 JSON/TXT）；`pangguai_api._urlopen` 自动走代理 | 继续用 GitHub Actions 定时 |
+| A. 出口代理（推荐，改动最小） | 固定入口配 Secret `PG_PROXY_URL`（支持 http / socks5 账密），或动态提取配 Secret `PG_PROXY_API_URL`（兼容熊猫账密 JSON、白名单 JSON、`ip:port:user:pass` 与 `ip:port 账号 密码` TXT；API 模式失败自动换 IP 重试）；`pangguai_api._urlopen` 自动走代理 | 继续用 GitHub Actions 定时 |
 | B. 青龙面板 | `deploy/qinglong_cloud_daily.sh`，国内自建节点，环境变量 `PgshAccounts` | 已有青龙 |
 | C. 国内 VPS / 云函数 | `deploy/vps-crontab.example`，cron 或 systemd timer | 有国内云主机 |
 

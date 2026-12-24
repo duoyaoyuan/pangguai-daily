@@ -475,5 +475,91 @@ class ProxyAndSocksTests(unittest.TestCase):
             pg.socks5_connect("127.0.0.1", port, "userapi.qiekj.com", 443, user="acc", password="wrong", timeout=5)
 
 
+    def test_17_txt_space_separated_with_account(self):
+        # 熊猫 TXT「返回账号密码」实测格式：ip:port account password
+        raw = "111.180.24.243:24864 xmdl72e2 xmdle7da\r\n"
+        self.assertEqual(
+            parse_proxy_from_payload(raw),
+            "http://xmdl72e2:xmdle7da@111.180.24.243:24864",
+        )
+        self.assertEqual(
+            parse_proxy_from_payload(raw, protocol="socks5"),
+            "socks5://xmdl72e2:xmdle7da@111.180.24.243:24864",
+        )
+
+    def test_18_http_proxy_connect_sends_basic_auth_proactively(self):
+        """验证 HTTP 代理在第一次 CONNECT 就带 Proxy-Authorization（不等 407）。"""
+        import base64
+
+        got: dict = {}
+        lsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        lsock.bind(("127.0.0.1", 0))
+        lsock.listen(1)
+        lsock.settimeout(5)
+        port = lsock.getsockname()[1]
+        expect_basic = base64.b64encode(b"alice:secretpw").decode()
+
+        def worker():
+            try:
+                conn, _ = lsock.accept()
+                conn.settimeout(5)
+                buf = b""
+                while b"\r\n\r\n" not in buf:
+                    buf += conn.recv(1024)
+                head = buf.decode("latin-1")
+                got["header"] = head
+                ok = f"Proxy-Authorization: Basic {expect_basic}" in head
+                got["auth_ok"] = ok
+                if ok:
+                    conn.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                    # 客户端随后会在隧道里发真实 HTTP 请求
+                    req_buf = b""
+                    while b"\r\n\r\n" not in req_buf:
+                        chunk = conn.recv(1024)
+                        if not chunk:
+                            break
+                        req_buf += chunk
+                    conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK")
+                else:
+                    conn.sendall(b"HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n")
+                conn.close()
+            finally:
+                lsock.close()
+
+        t = threading.Thread(target=worker, daemon=True)
+        t.start()
+        op = pg._build_proxy_opener(f"http://alice:secretpw@127.0.0.1:{port}")
+        with op.open("http://nonlocal-test.invalid/probe", timeout=5) as resp:
+            self.assertEqual(resp.read(), b"OK")
+        self.assertTrue(got.get("auth_ok"), got.get("header", ""))
+
+
+    def test_19_run_account_swaps_proxy_only_on_api_network_failure(self):
+        import cloud_daily as cd
+        from unittest import mock
+
+        args = cd.build_parser().parse_args([])
+        with mock.patch.object(cd, "_PROXY_SOURCE_HOLDER", {"value": "api"}), \
+             mock.patch.dict("os.environ", {"PG_PROXY_API_URL": "http://api.local/extract"}), \
+             mock.patch.object(cd, "resolve_proxy_from_api", return_value="http://u:p@1.2.3.4:8080"), \
+             mock.patch.object(cd, "_run_account_once", side_effect=[
+                 {"account": "a", "ok": False, "status": "error"},
+                 {"account": "a", "ok": True, "status": "ok"},
+             ]) as once:
+            res = cd.run_account("tok", "Xiaomi", args)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res.get("proxy_retries_used"), 1)
+            self.assertEqual(once.call_count, 2)
+
+        # captcha_blocked 属于账号风控，换 IP 也不重试（避免误判规避验证码）
+        with mock.patch.object(cd, "_PROXY_SOURCE_HOLDER", {"value": "api"}), \
+             mock.patch.dict("os.environ", {"PG_PROXY_API_URL": "http://api.local/extract"}), \
+             mock.patch.object(cd, "_run_account_once",
+                               return_value={"account": "a", "ok": False, "status": "captcha_blocked"}) as once2:
+            res2 = cd.run_account("tok", "Xiaomi", args)
+            self.assertEqual(res2["status"], "captcha_blocked")
+            self.assertEqual(once2.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ pangguai_api.py —— 胖乖生活（com.qiekj.user）私有接口客户端（�
 from __future__ import annotations
 
 import argparse
+import base64
 import functools
 import hashlib
 import http.client
@@ -197,26 +198,90 @@ class _Socks5HTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(functools.partial(_Socks5HTTPSConnection, proxy=self._proxy), req)
 
 
+class _HttpTunnelConnection(http.client.HTTPConnection):
+    """HTTP 代理 CONNECT 隧道（主动携带 Proxy-Authorization: Basic，避免 urllib 被动 407 重试失败）。"""
+
+    def __init__(self, host: str, proxy: tuple, timeout: float = 15.0) -> None:
+        super().__init__(host, timeout=timeout)
+        self._proxy = proxy  # (phost, pport, basic_token)
+
+    def connect(self) -> None:
+        ph, pp, basic = self._proxy
+        sock = socket.create_connection((ph, pp), timeout=self.timeout or 15.0)
+        try:
+            sock.settimeout(self.timeout or 15.0)
+            target = f"{self.host}:{self.port}"
+            lines = [
+                f"CONNECT {target} HTTP/1.1",
+                f"Host: {target}",
+                "Proxy-Connection: keep-alive",
+            ]
+            if basic:
+                lines.append(f"Proxy-Authorization: Basic {basic}")
+            sock.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("latin-1"))
+            buf = bytearray()
+            while b"\r\n\r\n" not in buf:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    raise OSError("代理 CONNECT 响应被提前关闭")
+                buf.extend(chunk)
+                if len(buf) > 65536:
+                    raise OSError("代理 CONNECT 响应头过大")
+            header_part = bytes(buf).split(b"\r\n\r\n", 1)[0].decode("latin-1", "replace")
+            status_line = header_part.split("\r\n", 1)[0]
+            sp = status_line.split(" ")
+            code = int(sp[1]) if len(sp) > 1 and sp[1].isdigit() else 0
+            if code != 200:
+                raise OSError(f"代理 CONNECT 失败：HTTP {code}（{status_line}）")
+            self.sock = sock
+        except Exception:
+            sock.close()
+            raise
+
+
+class _HttpTunnelHTTPSConnection(_HttpTunnelConnection, http.client.HTTPSConnection):
+    def connect(self) -> None:
+        super().connect()  # 建立 CONNECT 隧道（self.sock 已就绪）
+        self.sock = self._context.wrap_socket(self.sock, server_hostname=self.host)
+
+
+class _HttpTunnelHandler(urllib.request.HTTPHandler):
+    def __init__(self, proxy: tuple) -> None:
+        self._proxy = proxy
+        super().__init__()
+
+    def http_open(self, req):
+        return self.do_open(functools.partial(_HttpTunnelConnection, proxy=self._proxy), req)
+
+
+class _HttpTunnelHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, proxy: tuple) -> None:
+        self._proxy = proxy
+        super().__init__()
+
+    def https_open(self, req):
+        return self.do_open(functools.partial(_HttpTunnelHTTPSConnection, proxy=self._proxy), req)
+
+
 def _build_proxy_opener(proxy_url: str):
     url = proxy_url if "://" in proxy_url else "http://" + proxy_url
     parsed = urllib.parse.urlparse(url)
     scheme = (parsed.scheme or "http").lower()
-    netloc = (parsed.hostname or "")
-    if parsed.port:
-        netloc += f":{parsed.port}"
     if scheme in ("socks5", "socks5h"):
         pport = parsed.port or 1080
         info = (parsed.hostname or "", pport, urllib.parse.unquote(parsed.username or ""), urllib.parse.unquote(parsed.password or ""))
         return urllib.request.build_opener(
             _Socks5HTTPHandler(info), _Socks5HTTPSHandler(info), urllib.request.ProxyHandler({})
         )
-    clean = urllib.parse.urlunparse(("http", netloc, "", "", "", ""))
-    handlers = [urllib.request.ProxyHandler({"http": clean, "https": clean})]
+    basic = ""
     if parsed.username:
-        mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-        mgr.add_password(None, clean, urllib.parse.unquote(parsed.username), urllib.parse.unquote(parsed.password or ""))
-        handlers.append(urllib.request.ProxyBasicAuthHandler(mgr))
-    return urllib.request.build_opener(*handlers)
+        token = f"{urllib.parse.unquote(parsed.username)}:{urllib.parse.unquote(parsed.password or '')}".encode("utf-8")
+        basic = base64.b64encode(token).decode("ascii")
+    pport = parsed.port or 8080
+    info = (parsed.hostname or "", pport, basic)
+    return urllib.request.build_opener(
+        _HttpTunnelHandler(info), _HttpTunnelHTTPSHandler(info), urllib.request.ProxyHandler({})
+    )
 
 
 def _urlopen(req: urllib.request.Request, timeout: float):
