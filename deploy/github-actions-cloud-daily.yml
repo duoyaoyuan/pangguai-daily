@@ -6,8 +6,12 @@ name: pangguai-cloud-daily
 # 仓库根目录需包含：cloud_daily.py / pangguai_api.py / points_task_runner.py / test_pangguai_live.py
 # 必需 Secret：PGSH_ACCOUNTS = "token1:Xiaomi;token2:HUAWEI"（单账号写 "token1:Xiaomi" 即可）
 # 可选 Secret：PG_TOKEN（单账号兜底）、PG_NOTIFY_WEBHOOK（失败通知，企业微信/钉钉机器人 Webhook）
-# 重要 Secret（境外 runner 必需）：PG_PROXY_URL = 国内出口 HTTP 代理，形如 http://host:port 或 http://user:pass@host:port
+# 重要 Secret（境外 runner 必需，二选一）：
+#   PG_PROXY_URL     = 国内固定出口代理，如 http://user:pass@host:port 或 socks5://user:pass@host:port（熊猫代理静态/隧道入口）
+#   PG_PROXY_API_URL = 代理提取 API（熊猫代理「独享/高效」生成的 API 链接，每次运行自动取一个 IP；协议默认 http，可用 Variable PG_PROXY_PROTOCOL 改 socks5）
+#   可选 Secret PG_PROXY_AUTH = "user:pass"：当 API 返回不带账号密码（白名单 JSON/TXT）时用来补全认证。
 #   userapi.qiekj.com 的阿里云 WAF 对 GitHub Actions 境外 IP 直接返回 405 拦截页；不配代理时任务会标记 waf_blocked。
+#   注意：代理务必选「账号密码验证」，不要用 IP 白名单验证（GitHub runner 出口 IP 每次运行都变）。
 # 可选 Variable：PG_PHONE_BRAND（默认 Xiaomi）
 
 on:
@@ -74,31 +78,19 @@ jobs:
       - name: Offline self-test
         run: python -m unittest test_pangguai_live.py
 
-      # 出口预检：只打印「是否配置代理」和公网出口 IP，不打印代理 URL / 任何凭证
-      - name: Preflight network egress
+      # 出口预检：只报告代理配置状态（固定 / API 动态提取 / 未配），不打印代理 URL；真实出口 IP 由 cloud_daily 走代理探测
+      - name: Preflight proxy config
         env:
           PG_PROXY_URL: ${{ secrets.PG_PROXY_URL }}
+          PG_PROXY_API_URL: ${{ secrets.PG_PROXY_API_URL }}
         run: |
           if [ -n "$PG_PROXY_URL" ]; then
-            echo "egress: via configured proxy (PG_PROXY_URL set)"
+            echo "proxy: fixed PG_PROXY_URL configured"
+          elif [ -n "$PG_PROXY_API_URL" ]; then
+            echo "proxy: dynamic extraction via PG_PROXY_API_URL configured"
           else
-            echo "egress: direct (GitHub Actions overseas IP, WAF 405 likely)"
+            echo "proxy: NOT configured -> overseas runner IP will be WAF-blocked (waf_blocked expected)"
           fi
-          python - <<'PY'
-          import os, urllib.request
-          try:
-              req = urllib.request.Request("https://api.ipify.org?format=text", headers={"User-Agent": "curl/8"})
-              proxy = os.environ.get("PG_PROXY_URL", "").strip()
-              if proxy:
-                  import pangguai_api as pg
-                  with pg._urlopen(req, 8.0) as r:
-                      print("egress_ip:", r.read(64).decode("utf-8", "replace").strip())
-              else:
-                  with urllib.request.urlopen(req, timeout=8.0) as r:
-                      print("egress_ip:", r.read(64).decode("utf-8", "replace").strip())
-          except Exception as exc:
-              print("egress_ip: probe_failed:", type(exc).__name__)
-          PY
 
       - name: Run cloud_daily
         env:
@@ -106,6 +98,9 @@ jobs:
           PG_TOKEN: ${{ secrets.PG_TOKEN }}
           PG_PHONE_BRAND: ${{ vars.PG_PHONE_BRAND || 'Xiaomi' }}
           PG_PROXY_URL: ${{ secrets.PG_PROXY_URL }}
+          PG_PROXY_API_URL: ${{ secrets.PG_PROXY_API_URL }}
+          PG_PROXY_AUTH: ${{ secrets.PG_PROXY_AUTH }}
+          PG_PROXY_PROTOCOL: ${{ vars.PG_PROXY_PROTOCOL || 'http' }}
           PG_DIAGNOSE_EGRESS: "1"
         run: |
           EXTRA=""

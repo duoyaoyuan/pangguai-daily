@@ -10,7 +10,7 @@
 | `pangguai_api.py` | 协议层：`android_app` / `alipay` 双渠道签名、`bootstrap_acw_tc`、`balance`、`is_captcha`、`PG_PROXY_URL` 出口代理 |
 | `points_task_runner.py` | 执行层：签到 → 任务列表合并去重 → `task/completed` → `getTaskReward` → 回查 |
 | `pangguai_login.py` | 短信验证码登录换取 token（本地手动使用，不上云） |
-| `test_pangguai_live.py` | 本地回环假服务端 10 项离线测试 |
+| `test_pangguai_live.py` | 本地回环假服务端 16 项离线测试（含代理 API 解析与 SOCKS5 隧道） |
 | `.github/workflows/pangguai-cloud-daily.yml` | 定时（00:12 UTC = 08:12 CST）+ push + 手动触发 |
 | `deploy/` | 青龙面板脚本、VPS cron 示例、`.gitignore` 模板 |
 | `README_云端自动执行方案.md` | 完整方案：架构、触发/调度/对接契约、迁移步骤、风险清单、PgshAutoHelper 可复用部分 |
@@ -20,7 +20,7 @@
 
 1. Settings → Secrets and variables → Actions → New repository secret：
    - `PGSH_ACCOUNTS` = `token:phoneBrand`（多账号 `token1:Xiaomi;token2:HUAWEI`）
-   - `PG_PROXY_URL` = 国内出口 HTTP 代理（**境外 runner 必需**，见下节），形如 `http://host:port` 或 `http://user:pass@host:port`
+   - `PG_PROXY_URL` = 国内固定出口代理（`http://user:pass@host:port` 或 `socks5://user:pass@host:port`）**或** `PG_PROXY_API_URL` = 代理提取 API 链接（熊猫代理等，二选一，详见下节与方案文档 §10.2）
    - 可选 `PG_NOTIFY_WEBHOOK`（失败通知）
 2. Actions → pangguai-cloud-daily → Run workflow（可勾 `dry_run` 只读巡检）。
 3. 运行结果：`status/latest.json`、`status/state.json`、Actions artifact `pangguai-cloud-result-*`、以及 Actions 日志。
@@ -33,11 +33,11 @@
 
 | 路径 | 做法 | 适用 |
 |---|---|---|
-| A. 出口代理（推荐，改动最小） | 配置 Secret `PG_PROXY_URL` 指向国内 HTTP 代理；`pangguai_api._urlopen` 自动用它建 opener，支持 Basic 认证 | 继续用 GitHub Actions 定时 |
+| A. 出口代理（推荐，改动最小） | 固定入口配 Secret `PG_PROXY_URL`（支持 http / socks5 账密），或动态提取配 Secret `PG_PROXY_API_URL`（兼容熊猫代理账密 JSON/白名单 JSON/TXT）；`pangguai_api._urlopen` 自动走代理 | 继续用 GitHub Actions 定时 |
 | B. 青龙面板 | `deploy/qinglong_cloud_daily.sh`，国内自建节点，环境变量 `PgshAccounts` | 已有青龙 |
 | C. 国内 VPS / 云函数 | `deploy/vps-crontab.example`，cron 或 systemd timer | 有国内云主机 |
 
-排查辅助：workflow 里 `Preflight network egress` 步只打印「是否配置代理」和出口 IP（不打印代理 URL）；`status/latest.json` 里 `proxy_configured` / `egress_ip` 可交叉验证。
+排查辅助：`status/latest.json` 里的 `proxy_source`（`env`/`api`/`none`）、`proxy_masked`（密码脱敏为 `***`）与 `egress_ip`（**通过代理探测的真实出口 IP**）可直接交叉验证代理是否生效。用熊猫代理时务必选「账号密码验证」而不是白名单验证（GitHub runner IP 每次都变），并优先选固定 IP（静态长效）而非隧道随机出口。
 
 ## 边界
 

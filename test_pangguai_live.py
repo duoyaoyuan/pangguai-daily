@@ -13,13 +13,17 @@ test_pangguai_live.py —— 本地回环假服务端，验证：
 
 from __future__ import annotations
 
+import http.server
 import json
+import socket
 import threading
 import unittest
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import pangguai_api as pg
 import points_task_runner as runner_mod
+from cloud_daily import mask_proxy, parse_proxy_from_payload, resolve_proxy_from_api
 from pangguai_api import APP_ID, APP_SECRET, header_sign, legacy_body_sign, parse_credentials
 
 TOKEN = "live-test-token-0123456789"
@@ -315,6 +319,160 @@ class PangguaiLiveTests(unittest.TestCase):
         second = STATE.calls[before:]
         self.assertFalse(any(p == "signin/doUserSignIn" for p, _ in second))
         self.assertFalse(any(p == "task/completed" for p, _ in second))
+
+
+class ProxyAndSocksTests(unittest.TestCase):
+    """验证熊猫代理 API 解析与 SOCKS5 代理支持（全部在本机回环完成，不访问公网）。"""
+
+    def test_11_xiongmao_auth_json(self):
+        raw = json.dumps({
+            "code": "0", "msg": "ok",
+            "obj": [{"ip": "113.94.123.104", "port": "28635", "password": "xmdlabcd", "account": "xmdlabcd"}],
+            "errno": 0, "data": None,
+        })
+        self.assertEqual(
+            parse_proxy_from_payload(raw),
+            "http://xmdlabcd:xmdlabcd@113.94.123.104:28635",
+        )
+        # socks5 协议选择
+        self.assertEqual(
+            parse_proxy_from_payload(raw, protocol="socks5"),
+            "socks5://xmdlabcd:xmdlabcd@113.94.123.104:28635",
+        )
+
+    def test_12_xiongmao_whitelist_json_and_auth(self):
+        raw = '{"code":"0","msg":"ok","obj":[{"port":"28635","ip":"113.94.123.104"},{"port":"1","ip":"2.3.4.5"}]}'
+        self.assertEqual(parse_proxy_from_payload(raw), "http://113.94.123.104:28635")
+        self.assertEqual(
+            parse_proxy_from_payload(raw, auth="user1:pass1"),
+            "http://user1:pass1@113.94.123.104:28635",
+        )
+        # 特殊字符需 URL 编码，避免解析出错
+        masked = mask_proxy("http://u%40x:p%3Ax@1.2.3.4:8080")
+        self.assertEqual(masked, "http://u%40x:***@1.2.3.4:8080")
+        self.assertNotIn("p%3Ax", masked)
+
+    def test_13_txt_formats(self):
+        self.assertEqual(
+            parse_proxy_from_payload("114.237.81.169:13748\n114.238.114.172:21808\n"),
+            "http://114.237.81.169:13748",
+        )
+        self.assertEqual(
+            parse_proxy_from_payload("1.2.3.4:8080:myuser:mypass"),
+            "http://myuser:mypass@1.2.3.4:8080",
+        )
+        self.assertEqual(
+            parse_proxy_from_payload("https://1.2.3.4:8443"),
+            "https://1.2.3.4:8443",
+        )
+
+    def test_14_resolve_proxy_from_api_end_to_end(self):
+        class ApiHandler(BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                body = json.dumps({"code": "0", "obj": [{"ip": "58.220.27.206", "port": "24533"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), ApiHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_address[1]}/api/getip"
+            self.assertEqual(
+                resolve_proxy_from_api(url, auth="acc:pwd"),
+                "http://acc:pwd@58.220.27.206:24533",
+            )
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def _run_mini_socks5(self, user: str = "", password: str = ""):
+        """起一个最小 SOCKS5 服务：完成认证后把后续字节原样 echo，返回 (port, captured)。"""
+        lsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        lsock.bind(("127.0.0.1", 0))
+        lsock.listen(1)
+        lsock.settimeout(5)
+        port = lsock.getsockname()[1]
+        captured: dict = {}
+
+        def _readn(conn, n):
+            buf = b""
+            while len(buf) < n:
+                chunk = conn.recv(n - len(buf))
+                if not chunk:
+                    raise RuntimeError("client closed")
+                buf += chunk
+            return buf
+
+        def worker():
+            try:
+                conn, _ = lsock.accept()
+                conn.settimeout(5)
+                ver, nmethods = _readn(conn, 2)
+                methods = _readn(conn, nmethods)
+                captured["ver"] = ver
+                if user:
+                    self.assertIn(2, methods)
+                    conn.sendall(b"\x05\x02")
+                    aver, ulen = _readn(conn, 2)
+                    u = _readn(conn, ulen).decode()
+                    plen = _readn(conn, 1)[0]
+                    p = _readn(conn, plen).decode()
+                    ok = (aver == 1 and u == user and p == password)
+                    conn.sendall(b"\x01\x00" if ok else b"\x01\x01")
+                    if not ok:
+                        conn.close()
+                        return
+                else:
+                    conn.sendall(b"\x05\x00")
+                # 请求头：05 01 00 atyp ...
+                _, cmd, _, atyp = _readn(conn, 4)
+                if atyp == 1:
+                    dst = socket.inet_ntoa(_readn(conn, 4))
+                else:
+                    dlen = _readn(conn, 1)[0]
+                    dst = _readn(conn, dlen).decode("idna")
+                dport = int.from_bytes(_readn(conn, 2), "big")
+                captured["cmd"] = cmd
+                captured["dest"] = (dst, dport)
+                conn.sendall(b"\x05\x00\x00\x01\x7f\x00\x00\x01\x00\x50")
+                # echo 隧道数据
+                data = _readn(conn, 16)
+                conn.sendall(b"ECHO:" + data)
+                conn.close()
+            finally:
+                lsock.close()
+
+        t = threading.Thread(target=worker, daemon=True)
+        t.start()
+        return port, captured
+
+    def test_15_socks5_connect_with_username_password(self):
+        port, captured = self._run_mini_socks5(user="acc", password="s3cret")
+        sock = pg.socks5_connect("127.0.0.1", port, "userapi.qiekj.com", 443, user="acc", password="s3cret", timeout=5)
+        try:
+            sock.sendall(b"0123456789abcdef")
+            self.assertEqual(sock.recv(64), b"ECHO:0123456789abcdef")
+        finally:
+            sock.close()
+        # 域名以 ATYP=3 交给代理解析（远端 DNS）
+        self.assertEqual(captured.get("dest"), ("userapi.qiekj.com", 443))
+        self.assertEqual(captured.get("cmd"), 1)
+
+    def test_16_socks5_opener_and_bad_password(self):
+        op = pg._build_proxy_opener("socks5://u:p@127.0.0.1:1080")
+        self.assertIsNotNone(op)
+        op2 = pg._build_proxy_opener("socks5h://127.0.0.1:1080")
+        self.assertIsNotNone(op2)
+        port, _ = self._run_mini_socks5(user="acc", password="right")
+        with self.assertRaises(OSError):
+            pg.socks5_connect("127.0.0.1", port, "userapi.qiekj.com", 443, user="acc", password="wrong", timeout=5)
 
 
 if __name__ == "__main__":

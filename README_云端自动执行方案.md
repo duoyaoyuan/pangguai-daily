@@ -25,7 +25,7 @@
 | `points_task_runner.py` | 执行层：`PangguaiAdapter`（签到 → `task/list` 合并 `supportPosition=4/1` 去重 → 按 `taskType` 策略 `task/completed` → `getTaskReward` → 回查验证）+ `Runner`（令牌桶 `TokenBucket` + 重试 `RetryPolicy`） | 否 |
 | `pangguai_login.py` | 凭证层：短信登录换 token（`common/isNeedCaptcha` → `common/sms/sendCode` → `user/reg`），写 `pangguai_cookie.txt` | 否（需要人收短信） |
 | `cloud_daily.py` | **云端编排层（本轮新增）**：账号来源解析（兼容青龙 `PgshAccounts`）、`acw_tc` 引导、风控轮询、调用上述执行层、alipay 渠道任务、前后余额对账、JSON 汇总、退出码 | 否 |
-| `test_pangguai_live.py` | 本地回环假服务端 10 项离线测试 | 否 |
+| `test_pangguai_live.py` | 本地回环假服务端 16 项离线测试（含代理 API 解析与 SOCKS5 隧道） | 否 |
 | 真机 adb 手工流程（看图操作） | 638 看视频任务：`uiautomator dump` 找按钮 → `input tap` → 等倒计时 → 关广告 | **是** |
 
 ### 1.2 现有流程的手机依赖点
@@ -241,7 +241,10 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 | 名称 | 类型 | 值 |
 |---|---|---|
 | `PGSH_ACCOUNTS` | Secret | `token1:Xiaomi`（多账号 `token1:Xiaomi;token2:HUAWEI`，半角 `;` 分隔） |
-| `PG_PROXY_URL` | Secret（**境外 runner 必需**） | 国内出口 HTTP 代理 `http://host:port` 或 `http://user:pass@host:port`；不配会被 WAF 405 拦截（见 §10.1） |
+| `PG_PROXY_URL` | Secret（境外 runner 与 `PG_PROXY_API_URL` 二选一） | 国内固定出口代理 `http://user:pass@host:port` 或 `socks5://user:pass@host:port`；熊猫静态/隧道入口可直接填 |
+| `PG_PROXY_API_URL` | Secret（与 `PG_PROXY_URL` 二选一） | 代理提取 API（如熊猫代理生成的 API 链接），每次运行自动提取一个国内 IP；兼容其账密 JSON / 白名单 JSON / TXT 返回（见 §10.2） |
+| `PG_PROXY_AUTH` | Secret（可选） | `user:pass`：仅当 API 返回不含账号密码（白名单格式）时用来补全认证 |
+| `PG_PROXY_PROTOCOL` | Variable（可选） | 代理 API 提取出的代理协议：`http`（默认）/ `socks5` / `socks5h`；熊猫后台选 Socket5 时设为 `socks5` |
 | `PG_TOKEN` | Secret（可选） | 单账号兜底，不设 `PGSH_ACCOUNTS` 时读它 |
 | `PG_NOTIFY_WEBHOOK` | Secret（可选） | 失败通知的群机器人 Webhook（企业微信/钉钉文本消息格式） |
 | `PG_PHONE_BRAND` | Variable（可选） | 默认 `Xiaomi` |
@@ -251,7 +254,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 - 把 `deploy/gitignore.example` 内容并入 `.gitignore`，**不要把 `pangguai_cookie.txt` / `cloud_state.json` 提交进仓库**。
 - 状态跨次持久化用 `actions/cache/restore` + `actions/cache/save`，key 为 `pangguai-state-<run_id>`，`restore-keys: pangguai-state-` 取最近一份。
 - workflow 末尾会把 `cloud_result.json` / `cloud_state.json` 复制到 `status/latest.json` / `status/state.json` 并以 `github-actions[bot]` 提交回仓库（`[skip ci]`，`permissions: contents: write`），这样不依赖 Actions API 也能直接看最近一次运行结果；内容只含 masked token 与账号 hash，可安全提交。
-- **境外出口 IP 会被 WAF 拦（实测）**：托管 runner 的 Azure 机房 IP 请求 `/user/info` 直接返回 HTTP 405 + `data-spm` 阿里 WAF 页，且 `/slot/get` 不下发 `acw_tc`。必须配 `PG_PROXY_URL` 把出口切到国内，或改用青龙/VPS/云函数（详见 §10.1）。workflow 的 `Preflight network egress` 步只打印出口 IP 与「是否配置代理」，不打印代理地址。
+- **境外出口 IP 会被 WAF 拦（实测）**：托管 runner 的 Azure 机房 IP 请求 `/user/info` 直接返回 HTTP 405 + `data-spm` 阿里 WAF 页，且 `/slot/get` 不下发 `acw_tc`。必须配 `PG_PROXY_URL` 把出口切到国内，或改用青龙/VPS/云函数（详见 §10.1）。workflow 的 `Preflight proxy config` 步只打印代理配置状态（固定 / API 提取 / 未配），真实出口 IP 由 `cloud_daily` 走代理探测后写入 `status/latest.json`。
 - **GitHub 会在仓库 60 天无活动后自动停用 scheduled workflow**（会发邮件提醒），需保持仓库有提交或定期手动触发；也可换成青龙/VPS 规避。
 - 免费额度：public 仓库不限；private 仓库每月 2000 分钟，单次运行约 1–3 分钟，远够用。
 - 运行日志里的 token 已被 `mask_token` 处理为 `前6...后4`，但仍建议仓库保持 private。
@@ -541,7 +544,7 @@ sudo chmod 600 /etc/pangguai.env
 | 阶段 | 动作 | 验收标准 | 回滚 |
 |---|---|---|---|
 | **Phase 0 基线** | 记录当日 `user/balance` 的 `integral` / `tokenCoin`；备份 `D:\项目组\胖乖生活\` | 基线数字落盘（如 2026-12-24：integral 108、tokenCoin 9644） | — |
-| **Phase 1 本地回归** | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 10 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0 | 无需回滚 |
+| **Phase 1 本地回归** | `python -m unittest test_pangguai_live.py`；`python cloud_daily.py --cookie-file pangguai_cookie.txt --dry-run --summary-out cloud_dry.json` | 16 项测试全 OK；dry-run `ok=true`、`status=ok`、`inspect` 非空、退出码 0 | 无需回滚 |
 | **Phase 2 云端 dry-run** | 推送仓库，配 Secret，Actions `Run workflow` `dry_run=true` | 日志出现 `acw_tc=true`、`user.userName`；artifact `cloud_result.json` 中 `mode=dry-run`、`status=ok`、`balance_before.integral` 等于基线；**无任何写接口调用** | 关闭 workflow 文件即可 |
 | **Phase 3 云端实跑 1 天** | `dry_run=false` 手动触发（建议在当天任务尚未做时，如早上 7 点前） | `ok=true`、`status=ok`、`integral_delta>0` 或任务均已完成（`completedStatus` 回查）；`alipay.ok=true`；退出码 0 | 本地手动跑 `points_task_runner.py` 兜底 |
 | **Phase 4 启用定时 + 告警** | 确认 `on.schedule` 生效；设 `PG_NOTIFY_WEBHOOK`（可选） | 连续 2 天 08:12 自动运行成功，artifact 可下载，state cache 有递增记录 | 改 cron 为更晚时间或临时禁用 |
@@ -580,7 +583,7 @@ sudo chmod 600 /etc/pangguai.env
 
 | 项 | 结果 |
 |---|---|
-| 离线单元测试 `python -m unittest test_pangguai_live.py` | 10 项全 `OK`（约 1.5s） |
+| 离线单元测试 `python -m unittest test_pangguai_live.py` | 16 项全 `OK`（约 1.8s；新增熊猫账密/白名单 JSON、TXT 解析、API 提取端到端、SOCKS5 账密握手与错误密码拒绝） |
 | `cloud_daily.py` dry-run | `ok=true, mode="dry-run", accounts_ok=1, status="ok"`，退出码 0 |
 | `cloud_daily.py` 实跑（非 dry-run，2026-12-24 15:50） | `mode="run", ok=true, status="ok", integral_delta=0`，退出码 0；当日任务此前已全部完成，`runner={total:9, skipped_done:9, executed:0}`；`acw_tc=true`；`balance_before == balance_after == {integral:108, tokenCoin:9644, cumulateIntegral:52635}`；alipay：605 两条均已 done 跳过，`taskCode="9"`（看广告得积分）`task/completed` 返回 false；`cloud_state.json` 记录 `status=ok, integral_after=108` |
 | Git 本地仓库 | `git init -b main`，提交 `fa62fde`（15 文件）+ `928d531`（`.gitattributes` 强制 sh/py/yml/md 为 LF）；`pangguai_cookie.txt` / `cloud_state.json` / `cloud_result.json` / `*.apk` 均被 `.gitignore` 忽略，未入库 |
@@ -640,13 +643,15 @@ sudo chmod 600 /etc/pangguai.env
 | `configured_proxy()` / `_build_proxy_opener()` / `_urlopen` 代理分支 | `pangguai_api.py` | 支持 `PG_PROXY_URL`（或 `HTTPS_PROXY`）指定国内出口，兼容 `http://user:pass@host:port` 的 Basic 认证；本机回环地址仍绕过代理，离线测试不受影响 |
 | `status="waf_blocked"` + `waf_blocked=true` + 可操作错误提示 | `cloud_daily.py` | 405 / `data-spm` / 非 JSON 初始化失败被单独标记，不再笼统报 `error` |
 | `proxy_configured`、可选 `egress_ip`（`PG_DIAGNOSE_EGRESS=1`）、`probe_egress()` | `cloud_daily.py` | 汇总 JSON 直接给出「是否走代理」「出口 IP」，便于区分 WAF 拦截与 token 失效 |
-| `Preflight network egress` 步 + `PG_PROXY_URL` / `PG_DIAGNOSE_EGRESS` 注入 | `deploy/github-actions-cloud-daily.yml` | 运行前打印出口 IP 与代理配置状态，不打印代理 URL 或凭证 |
+| `Preflight proxy config` 步 + `PG_PROXY_URL` / `PG_PROXY_API_URL` / `PG_PROXY_AUTH` / `PG_PROXY_PROTOCOL` 注入 | `deploy/github-actions-cloud-daily.yml` | 运行前报告代理配置模式，不打印代理 URL；真实出口由 `cloud_daily` 走代理探测写入 `egress_ip` |
+| `PG_PROXY_API_URL` 动态提取：`parse_proxy_from_payload` / `resolve_proxy_from_api` / `ensure_proxy` / `mask_proxy` | `cloud_daily.py` | 支持熊猫账密 JSON（含 `account`/`password`）、白名单 JSON、TXT（`ip:port` 或 `ip:port:user:pass`）；提取请求直连；汇总记录脱敏 `proxy_masked` 与 `proxy_source` |
+| SOCKS5 代理支持：`socks5_connect`（RFC 1928/1929）+ 自定义 `HTTP(S)Connection/Handler` | `pangguai_api.py` | `PG_PROXY_URL` 写 `socks5://user:pass@host:port` 即可走 SOCKS5，账密认证、域名交给代理解析（ATYP=domain） |
 
 **三条合规落地路径（按改动量排序）**
 
 | 路径 | 需要你做的 | 验证标准 |
 |---|---|---|
-| A. 出口代理（推荐） | 在仓库 Settings 新增 Secret `PG_PROXY_URL`，值为国内 HTTP 代理 | 下次运行 `Preflight` 显示 `via configured proxy` 且 `egress_ip` 为国内 IP；`status/latest.json` 中 `proxy_configured=true`、`status=ok`、`acw_tc=true`、`balance_before.integral` 有值 |
+| A. 出口代理（推荐） | 在仓库 Settings 新增 Secret `PG_PROXY_URL`（固定入口）或 `PG_PROXY_API_URL`（API 提取），详见 §10.2 | `status/latest.json` 中 `egress_ip` 变为国内 IP（不再是 Azure 段）、`proxy_configured=true`、`status=ok`、`acw_tc=true` |
 | B. 青龙面板 | 按 §7.2 部署 `deploy/qinglong_cloud_daily.sh`，环境变量 `PgshAccounts` | 面板日志出现 `status=ok`；本机国内 IP 已验证可直连，无需代理 |
 | C. 国内 VPS / 云函数 | 按 §7.3 / §4.4 部署 | `cloud_result.json` 的 `ok=true` |
 | D. GitHub Actions self-hosted runner（零成本、无代理） | 在国内常开机器注册 self-hosted runner（仓库 Settings → Actions → Runners → New self-hosted runner），把仓库 **Variable** `PG_RUNNER` 设为该 runner 标签（如 `self-hosted`）；workflow 的 `runs-on: ${{ vars.PG_RUNNER \|\| 'ubuntu-latest' }}` 自动切换 | `Preflight` 显示 `egress: direct` 且 `egress_ip` 为国内 IP；`status=ok`、`acw_tc=true` |
@@ -659,12 +664,80 @@ sudo chmod 600 /etc/pangguai.env
 
 | 项 | 结果 |
 |---|---|
-| 步骤 | `Offline self-test` 通过；`Preflight network egress` 打印 `egress: direct (GitHub Actions overseas IP, WAF 405 likely)` 与 `egress_ip: 4.242.28.23`；`Run cloud_daily`（step 7:49）exit 1；`Publish status back to repo` 与 artifact 上传成功 |
+| 步骤 | `Offline self-test` 通过；预检步打印 direct（未配代理）与 `egress_ip: 4.242.28.23`（走代理探测前为 runner 直连出口）；`Run cloud_daily`（step 7:49）exit 1；`Publish status back to repo` 与 artifact 上传成功 |
 | `status/latest.json` | `status="waf_blocked"`、`waf_blocked=true`、`proxy_configured=false`、`egress_ip="4.242.28.23"`、`acw_tc=false`，错误尾部带 Secret `PG_PROXY_URL` / 青龙 / VPS 三条修复指引 |
 | Artifact | `pangguai-cloud-result-51548494925`，1.14 KB，digest `sha256:a1c7597…cb6` |
 | 结论 | `4.242.28.23` 属 Microsoft Azure 境外段，与根因判定一致；WAF 识别、出口诊断、脱敏状态回写、artifact 全链路均已验证，只差「国内出口」这一外部条件 |
 
 **不做的事**：不伪造广告回调/SSV，不绕过验证码，不用代理池轮询规避 WAF 频率策略；代理只用于把合法请求的出口放回国内正常网络环境。
+
+
+### 10.2 用「熊猫代理」实现路径 A（可直接落地）
+
+熊猫代理（`xiongmaodaili.com`）支持 HTTP/HTTPS 与 Socket5 协议、账号密码验证，与本方案的 `PG_PROXY_URL` 直接兼容；其「生成 API」返回格式也已专门适配。按它家不同产品，接法不同：
+
+| 熊猫产品 | 特点（据官方说明页） | 本场景适配 | 接法 |
+|---|---|---|---|
+| **静态 / 长效代理** | 固定 IP（最高永久可用）、真实 IP、需账号密码验证、支持 HTTP/HTTPS/SOCKS5 | **最推荐**（IP 固定，最贴近真实用户） | 方式 1：`PG_PROXY_URL` |
+| **独享代理** | 包天/包月起、可选城市、API 提取，支持账密验证，JSON 返回 `account`/`password` | **推荐**（每天取 1 个固定独享 IP 即可） | 方式 2：`PG_PROXY_API_URL`（选账密 JSON） |
+| **隧道代理** | 固定入口 host:port，云端自动切换出口 IP；支持 HTTP/HTTPS/SOCKS5 | 可用但非首选（同一轮请求出口 IP 会变） | 方式 1：`PG_PROXY_URL` 填隧道入口地址 |
+| **高效代理** | 平均时效 **5 分钟**短效 IP；官方页注明需白名单验证（生成页也可切换账密） | 备选（时效短、白名单麻烦） | 方式 2：必须选**账号密码验证** + 返回账号密码 |
+
+#### 方式 1：固定入口（静态长效 / 隧道）——只加一个 Secret
+
+在仓库 `Settings → Secrets and variables → Actions` 新增 Secret **`PG_PROXY_URL`**：
+
+- HTTP/HTTPS 协议：`http://你的账号:你的密码@IP:端口`（推荐，例：`http://xmdlabcd:xmdlabcd@113.94.123.104:28635`）
+- SOCKS5 协议：`socks5://你的账号:你的密码@IP:端口`（协议头写 `socks5://`，代码自动走 SOCKS5 握手）
+- 账号密码里的特殊字符（`@`、`:`、`#` 等）若导致连接异常，可用 URL 编码后再填（代码会 `unquote` 还原）
+
+#### 方式 2：API 动态提取（独享 / 高效）——加 `PG_PROXY_API_URL`
+
+在熊猫「个人中心 → 我的订单 → 生成 API」页面，参数这样选：
+
+| 选项 | 建议值 | 原因 |
+|---|---|---|
+| 提取数量 | **1** | 每轮只用一个出口，避免账号在同一轮内跨 IP |
+| 数据格式 | **JSON** | 代码优先按 JSON 解析（TXT 也兼容） |
+| 选择协议 | **HTTP/HTTPS** | 默认即 HTTP 代理 + HTTPS CONNECT 隧道；若选 `Socket5`，须把仓库 **Variable** `PG_PROXY_PROTOCOL` 设为 `socks5` |
+| 当前验证方式 | **账号密码验证** | **关键**：不要用白名单验证 |
+| 返回账号密码 | **是** | 让 JSON 自带 `account`/`password`，代码自动拼认证 |
+
+把生成的 API 链接存为 Secret **`PG_PROXY_API_URL`**（形如 `http://...` 的长链接），workflow 已自动注入，无需改 yml。
+
+代码已按官方文档给出的返回样例适配（`cloud_daily.parse_proxy_from_payload`）：
+
+| 熊猫返回样例 | 代码拼出的 `PG_PROXY_URL` |
+|---|---|
+| `{"code":"0","msg":"ok","obj":[{"ip":"113.94.123.104","port":"28635","password":"xmdlabcd","account":"xmdlabcd"}]}` | `http://xmdlabcd:xmdlabcd@113.94.123.104:28635` |
+| `{"code":"0","obj":[{"port":"28635","ip":"113.94.123.104"}]}`（白名单 JSON，未配 `PG_PROXY_AUTH`） | `http://113.94.123.104:28635` |
+| 同上但另配了 Secret `PG_PROXY_AUTH=user:pass` | `http://user:pass@113.94.123.104:28635` |
+| TXT `114.237.81.169:13748`（多行取第一行） | `http://114.237.81.169:13748` |
+| TXT `1.2.3.4:8080:myuser:mypass` | `http://myuser:mypass@1.2.3.4:8080` |
+
+运行时自动完成的流程（`ensure_proxy()`）：
+
+1. 先看 `PG_PROXY_URL` 是否非空（固定入口优先级高）；为空再调 `PG_PROXY_API_URL` **直连**提取一个代理（提取请求本身不走代理，避免死循环），结果写入进程环境 `PG_PROXY_URL`；
+2. 后续所有胖乖接口请求经 `pangguai_api._urlopen` 走该代理（HTTP 代理走 CONNECT 隧道 + `ProxyBasicAuthHandler`；`socks5://` 走 RFC 1928/1929 且目标域名交给代理解析）；
+3. 因为 workflow 设了 `PG_DIAGNOSE_EGRESS=1`，脚本会**通过这个代理**查询 `egress_ip` 并写进 `status/latest.json`——**看到这个值变成熊猫分配的国内 IP（不再是 `4.242.x.x` / `52.154.x.x` 这类 Azure 段），就证明代理链路真正生效**；
+4. `status/latest.json` 同时记录 `proxy_source`（`env` / `api` / `none`）与 `proxy_masked`（形如 `http://xmdlabcd:***@113.94.123.104:28635`，密码恒为 `***`）。
+
+#### 四个必须注意的坑（熊猫代理特有）
+
+1. **绝不要用「白名单验证」**：白名单绑定的是「调用方出口公网 IP」，而 GitHub Actions 每次分配的 runner IP 都不同（Azure 动态段），你没法在后台写死，只能每次先调白名单接口动态加 IP（多一步、占配额、还可能加白失败）。**选账号密码验证则任何出口 IP 都能直接用**。
+2. **短效 IP 时效要盖住整个任务**：高效代理平均 5 分钟失效，而单账号正常 20–40 秒、一旦触发 `isCaptcha` 退避就要 65–125 秒/轮。**选静态/长效或独享代理最稳**；用高效短效 IP 若跑到一半掉线，本次会报网络错误（次日重跑即可，接口幂等），不要中途换 IP 续跑同一个账号。
+3. **隧道代理的「每次请求随机出口」反而可能触发风控**：本接口绑定登录态，一分钟内十几个请求来自十几个不同城市 IP，比固定 IP 更异常。所以熊猫里优先选**静态/长效固定 IP**（独享代理次之），隧道随机出口排在后面。
+4. **Secret 优先级与额度**：`PG_PROXY_URL` 优先于 `PG_PROXY_API_URL`。若两个都配了，代码不会调提取 API，避免白扣提取次数。另外 API 提取链接里含密钥参数，务必放 **Secret**（不是 Variable），不要提交进仓库。
+
+#### 本地先自检提取链接（1 分钟）
+
+在 `D:\项目组\胖乖生活` 下执行（把 URL 换成你的 API 链接；只验证代理解析，不动胖乖账号）：
+
+```bash
+python -c "from cloud_daily import resolve_proxy_from_api, mask_proxy; print(mask_proxy(resolve_proxy_from_api(r'<你的熊猫API链接>')))"
+```
+
+能输出 `http://你的账号:***@某IP:端口` 且 `status/latest.json` 后续 `egress_ip` 变为该国内 IP，即代表熊猫代理链路打通。
 
 ---
 

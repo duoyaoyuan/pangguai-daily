@@ -35,6 +35,7 @@ import os
 import random
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -90,6 +91,123 @@ def probe_egress() -> str:
             return resp.read(64).decode("utf-8", errors="replace").strip()
     except Exception as exc:  # noqa: BLE001
         return f"probe_failed: {type(exc).__name__}"
+
+
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def mask_proxy(url: str) -> str:
+    """脱敏代理地址：保留协议/主机/端口与用户名，密码替换为 ***（可安全写入 status/latest.json）。"""
+    if not url:
+        return ""
+    try:
+        p = urllib.parse.urlparse(url if "://" in url else "http://" + url)
+        netloc = p.hostname or ""
+        if p.port:
+            netloc += f":{p.port}"
+        auth = f"{p.username}:***@" if p.username else ""
+        return urllib.parse.urlunparse((p.scheme, auth + netloc, "", "", "", ""))
+    except Exception:  # noqa: BLE001
+        return "<invalid-proxy-url>"
+
+
+def parse_proxy_from_payload(text: str, protocol: str = "http", auth: str = "") -> str:
+    """解析代理提取 API 返回，兼容熊猫代理（xiongmaodaili）等常见格式：
+
+    - 账密 JSON: {"code":"0","obj":[{"ip":"1.2.3.4","port":"8080","account":"u","password":"p"}]}
+    - 白名单 JSON: {"code":"0","obj":[{"ip":"1.2.3.4","port":"8080"}]}（需配合外部 auth="user:pass"）
+    - TXT 行: ip:port / ip:port:user:pass / http://ip:port
+    返回可直接赋给 PG_PROXY_URL 的代理 URL。
+    """
+    raw = (text or "").strip()
+    if not raw:
+        raise ValueError("代理 API 返回为空")
+    scheme = (protocol or "http").lower()
+    items: List[Any] = []
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        data = None
+    if isinstance(data, dict):
+        for key in ("obj", "data", "result", "list", "rows"):
+            val = data.get(key)
+            if isinstance(val, list) and val:
+                items = val
+                break
+        if not items and (data.get("ip") or data.get("host")):
+            items = [data]
+        if not items:
+            raise ValueError(f"代理 API JSON 中未找到 IP 列表: {raw[:150]}")
+    elif isinstance(data, list) and data:
+        items = data
+    else:
+        # 非 JSON 按纯文本处理，跳过空行与错误说明
+        for line in raw.splitlines():
+            line = line.strip().split()[0] if line.strip() else ""
+            if line and ":" in line and not line.lower().startswith(("code", "msg", "err")):
+                items.append(line)
+                break
+    if not items:
+        raise ValueError(f"无法解析代理 API 返回: {raw[:150]}")
+
+    first = items[0]
+    if isinstance(first, dict):
+        ip = str(first.get("ip") or first.get("host") or first.get("server") or "").strip()
+        port = str(first.get("port") or first.get("httpPort") or "").strip()
+        if not ip or not port:
+            raise ValueError(f"代理 API 返回缺少 ip/port 字段: {str(first)[:150]}")
+        user = str(first.get("account") or first.get("username") or first.get("user") or "").strip()
+        pwd = str(first.get("password") or first.get("pwd") or first.get("pass") or "").strip()
+        if auth:
+            user, _, pwd = auth.partition(":")
+        if user:
+            return f"{scheme}://{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(pwd, safe='')}@{ip}:{port}"
+        return f"{scheme}://{ip}:{port}"
+
+    s = str(first).strip()
+    if "://" in s:
+        return s
+    parts = s.split(":")
+    if len(parts) >= 4:
+        return f"{scheme}://{parts[2]}:{parts[3]}@{parts[0]}:{parts[1]}"
+    if auth and len(parts) == 2:
+        user, _, pwd = auth.partition(":")
+        return f"{scheme}://{urllib.parse.quote(user, safe='')}:{urllib.parse.quote(pwd, safe='')}@{s}"
+    return f"{scheme}://{s}"
+
+
+def resolve_proxy_from_api(api_url: str, protocol: str = "http", auth: str = "") -> str:
+    """从代理提取 API 拉取一个可用代理（提取请求本身直连，避免循环走代理）。"""
+    req = urllib.request.Request(api_url, headers={"User-Agent": "pangguai-cloud/1.0"})
+    with _DIRECT_OPENER.open(req, timeout=15.0) as resp:
+        text = resp.read(65536).decode("utf-8", errors="replace")
+    return parse_proxy_from_payload(text, protocol=protocol, auth=auth)
+
+
+def ensure_proxy(args: argparse.Namespace, summary: Dict[str, Any]) -> None:
+    """按优先级确定出口代理并写入环境变量：命令行 --proxy > 环境 PG_PROXY_URL/HTTPS_PROXY > 代理提取 API。"""
+    chosen = (getattr(args, "proxy", "") or "").strip() or pg.configured_proxy()
+    source = "env" if chosen else "none"
+    if not chosen:
+        api_url = (getattr(args, "proxy_api", "") or os.environ.get("PG_PROXY_API_URL", "")).strip()
+        if api_url:
+            try:
+                chosen = resolve_proxy_from_api(
+                    api_url,
+                    protocol=getattr(args, "proxy_protocol", "http"),
+                    auth=os.environ.get("PG_PROXY_AUTH", ""),
+                )
+                source = "api"
+                logger.info("已从代理提取 API 获取出口: %s", mask_proxy(chosen))
+            except Exception as exc:  # noqa: BLE001
+                logger.error("从代理提取 API 获取代理失败: %s: %s", type(exc).__name__, exc)
+                summary["proxy_error"] = f"{type(exc).__name__}: {exc}"
+                source = "api_failed"
+    if chosen:
+        os.environ["PG_PROXY_URL"] = chosen
+    summary["proxy_configured"] = bool(chosen)
+    summary["proxy_source"] = source
+    summary["proxy_masked"] = mask_proxy(chosen)
 
 
 def parse_accounts(args: argparse.Namespace) -> List[Tuple[str, str]]:
@@ -379,6 +497,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all-types", action="store_true", help="对未知/广告类任务也尝试 task/completed")
     p.add_argument("--try-ad", action="store_true", help="对 637/638 视频任务尝试直接领奖（通常失败）")
     p.add_argument("--dry-run", action="store_true", help="只读巡检，不做任何写操作")
+    p.add_argument("--proxy", default="", help="出口代理 URL，支持 http://user:pass@host:port 与 socks5://user:pass@host:port（默认读 PG_PROXY_URL）")
+    p.add_argument("--proxy-api", default="", help="代理提取 API 地址（默认读环境变量 PG_PROXY_API_URL；兼容熊猫代理 JSON/TXT 返回）")
+    p.add_argument("--proxy-protocol", default=os.environ.get("PG_PROXY_PROTOCOL", "http"),
+                   choices=["http", "socks5", "socks5h"], help="代理 API 提取出的代理使用的协议（默认 http）")
     p.add_argument("--summary-out", default="", help="汇总 JSON 输出路径")
     p.add_argument("--state-file", default="", help="跨次运行状态文件（记录账号上次运行/积分变化）")
     p.add_argument("--log-level", default="INFO")
@@ -405,8 +527,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         _emit(summary, args.summary_out)
         return 2
 
+    # 出口代理（支持 PG_PROXY_URL 固定代理 或 PG_PROXY_API_URL 动态提取，兼容熊猫代理等格式）
+    ensure_proxy(args, summary)
     # 出口诊断：便于区分「境外 IP 被 WAF 拦」与「token 失效 / 接口变更」
-    summary["proxy_configured"] = bool(pg.configured_proxy())
     if os.environ.get("PG_DIAGNOSE_EGRESS", "").strip().lower() in ("1", "true", "yes"):
         summary["egress_ip"] = probe_egress()
         logger.info("本次出口 IP: %s（代理: %s）", summary["egress_ip"], summary["proxy_configured"])
