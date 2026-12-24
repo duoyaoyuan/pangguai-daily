@@ -594,6 +594,7 @@ sudo chmod 600 /etc/pangguai.env
 | 638 看视频（真机手工） | 5/5 完成，每次 +4，`dailyEarnIntegral` 7 → 27/30 |
 | 不可接口完成（记录在案） | 638/637 需广告 SSV；642/623/627/643 `task/completed=false`；604 部分 HTTP 405（阿里 WAF 页）；4 银联需 SDK；1 活动页不可 |
 | GitHub Actions 首次运行（run #1，2026-12-24 16:34 CST） | `failed`，20s；离线自测通过，`Run cloud_daily` 步 exit 1；写回 `status/latest.json` 显示 `status=error, acw_tc=false, ok=false`，错误 `/user/info 返回非 JSON（HTTP 405）` 带 `data-spm`（阿里 WAF 页）；artifact `pangguai-cloud-result-51546624677`（846 B）已生成。详见 §10.1 |
+| GitHub Actions 修复后复跑（run #2，16:45 CST） | `failed`，21s（预期内：仍未配代理）；`status=waf_blocked, waf_blocked=true, proxy_configured=false, egress_ip=4.242.28.23`（Microsoft Azure 境外 IP），错误附带可操作修复指引；artifact `pangguai-cloud-result-51548494925`（1.14 KB）。证明诊断链路与状态回写全部生效 |
 
 ### 10.1 首次云端运行实测：境外 IP 被 WAF 拦截与修复
 
@@ -647,8 +648,20 @@ sudo chmod 600 /etc/pangguai.env
 | A. 出口代理（推荐） | 在仓库 Settings 新增 Secret `PG_PROXY_URL`，值为国内 HTTP 代理 | 下次运行 `Preflight` 显示 `via configured proxy` 且 `egress_ip` 为国内 IP；`status/latest.json` 中 `proxy_configured=true`、`status=ok`、`acw_tc=true`、`balance_before.integral` 有值 |
 | B. 青龙面板 | 按 §7.2 部署 `deploy/qinglong_cloud_daily.sh`，环境变量 `PgshAccounts` | 面板日志出现 `status=ok`；本机国内 IP 已验证可直连，无需代理 |
 | C. 国内 VPS / 云函数 | 按 §7.3 / §4.4 部署 | `cloud_result.json` 的 `ok=true` |
+| D. GitHub Actions self-hosted runner（零成本、无代理） | 在国内常开机器注册 self-hosted runner（仓库 Settings → Actions → Runners → New self-hosted runner），把仓库 **Variable** `PG_RUNNER` 设为该 runner 标签（如 `self-hosted`）；workflow 的 `runs-on: ${{ vars.PG_RUNNER \|\| 'ubuntu-latest' }}` 自动切换 | `Preflight` 显示 `egress: direct` 且 `egress_ip` 为国内 IP；`status=ok`、`acw_tc=true` |
 
-路径 A 只需一个 Secret，workflow 与代码已就绪；B/C 完全不需要改动代码。无论哪条，`status/latest.json` 都是统一的结果核对入口，artifact 仍由 `actions/upload-artifact@v4` 保留 14 天。
+路径 A 只需一个 Secret，路径 D 只需一个 Variable + 一台常开机器，workflow 与代码均已就绪；B/C 完全不需要改动代码。无论哪条，`status/latest.json` 都是统一的结果核对入口，artifact 仍由 `actions/upload-artifact@v4` 保留 14 天。
+
+路径 D 的注意点：触发与调度仍在 GitHub 云端（cron / dispatch / 状态回写 / artifact 全保留），只是 HTTP 请求从国内机器发出；public 仓库使用 self-hosted runner 时不要允许外部 PR 触发 workflow（本 workflow 只有 `push`/`schedule`/`workflow_dispatch`，不响应 `pull_request`，风险可控）。
+
+**修复后复跑验证（run #2 / `51548494925`，commit `561b69d`，16:45 CST，21s）**
+
+| 项 | 结果 |
+|---|---|
+| 步骤 | `Offline self-test` 通过；`Preflight network egress` 打印 `egress: direct (GitHub Actions overseas IP, WAF 405 likely)` 与 `egress_ip: 4.242.28.23`；`Run cloud_daily`（step 7:49）exit 1；`Publish status back to repo` 与 artifact 上传成功 |
+| `status/latest.json` | `status="waf_blocked"`、`waf_blocked=true`、`proxy_configured=false`、`egress_ip="4.242.28.23"`、`acw_tc=false`，错误尾部带 Secret `PG_PROXY_URL` / 青龙 / VPS 三条修复指引 |
+| Artifact | `pangguai-cloud-result-51548494925`，1.14 KB，digest `sha256:a1c7597…cb6` |
+| 结论 | `4.242.28.23` 属 Microsoft Azure 境外段，与根因判定一致；WAF 识别、出口诊断、脱敏状态回写、artifact 全链路均已验证，只差「国内出口」这一外部条件 |
 
 **不做的事**：不伪造广告回调/SSV，不绕过验证码，不用代理池轮询规避 WAF 频率策略；代理只用于把合法请求的出口放回国内正常网络环境。
 
