@@ -1,0 +1,21 @@
+# 胖乖生活 Cookie / token 示例文件
+# 用法：复制本文件为 pangguai_cookie.txt（同目录自动读取），把下面的示例替换成你自己的；
+#       也可以 --cookie-file 指定任意路径。以 # 开头的行是注释，会被忽略。
+# 三种格式任选一种，脚本都能解析：
+
+# 方式一：Cookie 串（含 token 键时自动提取为登录 token，同时整串作为 Cookie 头发送）
+token=在这里粘贴你的token; uid=在这里粘贴你的uid
+
+# 方式二：整段抓包请求头（复制时去掉行首的 #）
+# Cookie: token=在这里粘贴你的token; uid=123456
+# Authorization: 在这里粘贴Authorization头的值
+
+# 方式三：裸 token（仅一行，没有 = 和 ; 时整行当 token）
+# 在这里粘贴你的token
+
+# 注意：浏览器/H5 的 Cookie（acw_tc、__wpkreporterwid_、cna、_c_WBKFRo、_nb_ioWEgULi、user_phone 等）
+#       不是 App 接口的登录态。App 接口只认请求头 Authorization: <token>。
+#       获取 token 的两种方式：
+#         1) 用 pangguai_login.py 短信登录：python pangguai_login.py --phone 你的手机号
+#            收到验证码后：python pangguai_login.py --phone 你的手机号 --code 验证码（自动写入本目录 pangguai_cookie.txt）
+#         2) 抓包 App（登录后任意请求）复制 Authorization 请求头的值，按方式三粘贴到 token= 后面

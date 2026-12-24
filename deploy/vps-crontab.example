@@ -1,0 +1,35 @@
+# 胖乖生活每日任务 · VPS / 软路由 cron 示例
+# 编辑：crontab -e
+# 说明：多数系统 cron 使用系统时区。先确认 `date` 时区；若为 UTC，则用 0 12 对应北京时间 08:12。
+# 若系统支持 CRON_TZ（cronie / systemd-cron），可直接写 CRON_TZ=Asia/Shanghai 并配 12 8 * * *。
+
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# 每天早上 08:12（北京时间，系统时区为 Asia/Shanghai 时）
+12 8 * * * cd /opt/pangguai && PgshAccounts="token1:Xiaomi;token2:HUAWEI" /usr/bin/python3 cloud_daily.py --summary-out /var/log/pangguai/cloud_result.json --state-file /opt/pangguai/cloud_state.json >> /var/log/pangguai/run.log 2>&1
+
+# 系统时区为 UTC 时改用下面这行（00:12 UTC = 08:12 CST）：
+# 12 0 * * * cd /opt/pangguai && PgshAccounts="token1:Xiaomi;token2:HUAWEI" /usr/bin/python3 cloud_daily.py --summary-out /var/log/pangguai/cloud_result.json --state-file /opt/pangguai/cloud_state.json >> /var/log/pangguai/run.log 2>&1
+
+# 建议：token 不要明文写 crontab。可改为 source /etc/pangguai.env（chmod 600）后再执行：
+# 12 8 * * * cd /opt/pangguai && set -a && . /etc/pangguai.env && set +a && /usr/bin/python3 cloud_daily.py --summary-out /var/log/pangguai/cloud_result.json --state-file /opt/pangguai/cloud_state.json >> /var/log/pangguai/run.log 2>&1
+
+# systemd timer 版本（可选）：/etc/systemd/system/pangguai-daily.service
+# [Unit]
+# Description=Pangguai daily points
+# [Service]
+# Type=oneshot
+# WorkingDirectory=/opt/pangguai
+# EnvironmentFile=/etc/pangguai.env
+# ExecStart=/usr/bin/python3 cloud_daily.py --summary-out /var/log/pangguai/cloud_result.json --state-file /opt/pangguai/cloud_state.json
+#
+# /etc/systemd/system/pangguai-daily.timer
+# [Unit]
+# Description=Run pangguai daily at 08:12 CST
+# [Timer]
+# OnCalendar=*-*-* 08:12:00
+# Persistent=true
+# [Install]
+# WantedBy=timers.target
+# 启用：systemctl daemon-reload && systemctl enable --now pangguai-daily.timer

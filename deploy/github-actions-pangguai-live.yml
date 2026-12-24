@@ -1,0 +1,55 @@
+name: pangguai-daily-points
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC；00:05 UTC = 北京时间 08:05
+    - cron: "5 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pangguai-daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run pangguai tasks
+        env:
+          PG_COOKIE: ${{ secrets.PG_COOKIE }}
+          PG_TOKEN: ${{ secrets.PG_TOKEN }}
+          PG_OAID: ${{ secrets.PG_OAID }}
+          PG_PHONE_BRAND: ${{ vars.PG_PHONE_BRAND || 'Xiaomi' }}
+        run: |
+          python points_task_runner.py \
+            --adapter pangguai \
+            --cookie "$PG_COOKIE" \
+            --token "$PG_TOKEN" \
+            --oaid "$PG_OAID" \
+            --phone-brand "$PG_PHONE_BRAND" \
+            --rate 0.4 --burst 2 --request-interval 1.2 \
+            --summary-out summary.json \
+            --log-file run.log
+
+      - name: Upload summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pangguai-summary
+          path: |
+            summary.json
+            run.log
+          if-no-files-found: ignore
+          retention-days: 14

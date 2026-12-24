@@ -1,0 +1,14 @@
+# 胖乖生活自动化项目 .gitignore 示例（放到云端仓库根目录）
+# 凭证与运行产物一律不入库
+pangguai_cookie.txt
+pangguai_cookie*.txt
+!pangguai_cookie.example.txt
+cloud_state.json
+cloud_result.json
+cloud_dry.json
+result*.json
+*.log
+__pycache__/
+*.pyc
+*.apk
+.venv/

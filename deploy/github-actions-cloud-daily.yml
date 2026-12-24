@@ -1,0 +1,109 @@
+name: pangguai-cloud-daily
+
+# 胖乖生活每日积分任务 · 云端自动执行（纯 HTTP，无手机依赖）
+# 部署方式：把本文件放到仓库 .github/workflows/pangguai-cloud-daily.yml
+# 仓库根目录需包含：cloud_daily.py / pangguai_api.py / points_task_runner.py / test_pangguai_live.py
+# 必需 Secret：PGSH_ACCOUNTS = "token1:Xiaomi;token2:HUAWEI"（单账号写 "token1:Xiaomi" 即可）
+# 可选 Secret：PG_TOKEN（单账号兜底）、PG_NOTIFY_WEBHOOK（失败通知，企业微信/钉钉机器人 Webhook）
+# 可选 Variable：PG_PHONE_BRAND（默认 Xiaomi）
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC；00:12 UTC = 北京时间 08:12（避开整点拥堵，实际可能延迟 5-20 分钟）
+    - cron: "12 0 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只读巡检（不签到、不提交任务）"
+        type: boolean
+        default: false
+      log_level:
+        description: "日志级别"
+        type: choice
+        options:
+          - INFO
+          - DEBUG
+        default: INFO
+
+permissions:
+  contents: read
+
+# 同一时刻只允许一个实例，避免重复提交
+concurrency:
+  group: pangguai-cloud-daily
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 跨次运行状态（每个账号上次运行时间 / 状态 / 积分增量），用缓存持久化
+      - name: Restore state cache
+        uses: actions/cache/restore@v4
+        with:
+          path: cloud_state.json
+          key: pangguai-state-${{ github.run_id }}
+          restore-keys: |
+            pangguai-state-
+
+      # 离线自测：本地回环假服务端，不访问公网，约 2 秒；失败即停止发布，防止改坏脚本
+      - name: Offline self-test
+        run: python -m unittest test_pangguai_live.py
+
+      - name: Run cloud_daily
+        env:
+          PgshAccounts: ${{ secrets.PGSH_ACCOUNTS }}
+          PG_TOKEN: ${{ secrets.PG_TOKEN }}
+          PG_PHONE_BRAND: ${{ vars.PG_PHONE_BRAND || 'Xiaomi' }}
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            EXTRA="--dry-run"
+          fi
+          python cloud_daily.py \
+            --summary-out cloud_result.json \
+            --state-file cloud_state.json \
+            --log-level "${{ inputs.log_level || 'INFO' }}" \
+            $EXTRA
+
+      - name: Save state cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cloud_state.json
+          key: pangguai-state-${{ github.run_id }}
+
+      - name: Upload result artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pangguai-cloud-result-${{ github.run_id }}
+          path: |
+            cloud_result.json
+            cloud_state.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Notify on failure (optional)
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.PG_NOTIFY_WEBHOOK }}
+        run: |
+          if [ -n "$WEBHOOK" ]; then
+            curl -sS -m 10 -H "Content-Type: application/json" \
+              -d "{\"msgtype\":\"text\",\"text\":{\"content\":\"胖乖生活云端任务失败：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\"}}" \
+              "$WEBHOOK" >/dev/null || true
+          fi
