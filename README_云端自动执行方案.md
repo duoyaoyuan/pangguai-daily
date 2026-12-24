@@ -248,6 +248,7 @@ PgAccount.create → /slot/get(acw_tc) → /user/info → /user/balance
 - 仓库根目录需有 `cloud_daily.py`、`pangguai_api.py`、`points_task_runner.py`、`test_pangguai_live.py`、`test_pangguai_live.py` 所需的依赖（无第三方包）。
 - 把 `deploy/gitignore.example` 内容并入 `.gitignore`，**不要把 `pangguai_cookie.txt` / `cloud_state.json` 提交进仓库**。
 - 状态跨次持久化用 `actions/cache/restore` + `actions/cache/save`，key 为 `pangguai-state-<run_id>`，`restore-keys: pangguai-state-` 取最近一份。
+- workflow 末尾会把 `cloud_result.json` / `cloud_state.json` 复制到 `status/latest.json` / `status/state.json` 并以 `github-actions[bot]` 提交回仓库（`[skip ci]`，`permissions: contents: write`），这样不依赖 Actions API 也能直接看最近一次运行结果；内容只含 masked token 与账号 hash，可安全提交。
 - **GitHub 会在仓库 60 天无活动后自动停用 scheduled workflow**（会发邮件提醒），需保持仓库有提交或定期手动触发；也可换成青龙/VPS 规避。
 - 免费额度：public 仓库不限；private 仓库每月 2000 分钟，单次运行约 1–3 分钟，远够用。
 - 运行日志里的 token 已被 `mask_token` 处理为 `前6...后4`，但仍建议仓库保持 private。

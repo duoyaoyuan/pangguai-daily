@@ -26,7 +26,7 @@ on:
         default: INFO
 
 permissions:
-  contents: read
+  contents: write   # 需要 write 才能把运行结果写回仓库 status/（公开可查，替代 Actions API 读取）
 
 # 同一时刻只允许一个实例，避免重复提交
 concurrency:
@@ -85,6 +85,24 @@ jobs:
         with:
           path: cloud_state.json
           key: pangguai-state-${{ github.run_id }}
+
+      # 把本次运行结果写回仓库 status/：无需 Actions API 也能在仓库页面/API 直接看到
+      # （cloud_result.json 只含 masked token 与脱敏账号 hash，可安全提交）
+      - name: Publish status back to repo
+        if: always()
+        run: |
+          mkdir -p status
+          if [ -f cloud_result.json ]; then cp cloud_result.json status/latest.json; fi
+          if [ -f cloud_state.json ]; then cp cloud_state.json status/state.json; fi
+          git add status
+          if git diff --cached --quiet; then
+            echo "status unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: update pangguai run status [skip ci]"
+          git push
 
       - name: Upload result artifacts
         if: always()
