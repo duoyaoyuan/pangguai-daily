@@ -595,6 +595,7 @@ sudo chmod 600 /etc/pangguai.env
 | 不可接口完成（记录在案） | 638/637 需广告 SSV；642/623/627/643 `task/completed=false`；604 部分 HTTP 405（阿里 WAF 页）；4 银联需 SDK；1 活动页不可 |
 | GitHub Actions 首次运行（run #1，2026-12-24 16:34 CST） | `failed`，20s；离线自测通过，`Run cloud_daily` 步 exit 1；写回 `status/latest.json` 显示 `status=error, acw_tc=false, ok=false`，错误 `/user/info 返回非 JSON（HTTP 405）` 带 `data-spm`（阿里 WAF 页）；artifact `pangguai-cloud-result-51546624677`（846 B）已生成。详见 §10.1 |
 | GitHub Actions 修复后复跑（run #2，16:45 CST） | `failed`，21s（预期内：仍未配代理）；`status=waf_blocked, waf_blocked=true, proxy_configured=false, egress_ip=4.242.28.23`（Microsoft Azure 境外 IP），错误附带可操作修复指引；artifact `pangguai-cloud-result-51548494925`（1.14 KB）。证明诊断链路与状态回写全部生效 |
+| GitHub Actions 第三次运行（run #3，16:48 CST，commit `31d87ce`） | 验证 `runs-on: ${{ vars.PG_RUNNER \|\| 'ubuntu-latest' }}` 表达式可用（工作流正常执行未报解析错）；`egress_ip=52.154.20.1`（Azure 境外段），仍 `waf_blocked`，符合「未配代理/未切自建 runner」的预期 |
 
 ### 10.1 首次云端运行实测：境外 IP 被 WAF 拦截与修复
 
