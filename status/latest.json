@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generated_at": "2026-12-24T17:20:08+08:00",
+  "generated_at": "2026-12-25T13:59:00+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 1,
@@ -10,7 +10,7 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-24T17:20:10+08:00",
+      "started_at": "2026-12-25T13:59:04+08:00",
       "status": "ok",
       "ok": true,
       "acw_tc": true,
@@ -19,17 +19,17 @@
         "id": "1012099316619150228"
       },
       "balance_before": {
-        "integral": 108,
-        "tokenCoin": 9644,
-        "cumulateIntegral": 52635
+        "integral": 60,
+        "tokenCoin": 9633,
+        "cumulateIntegral": 52665
       },
       "runner": {
-        "total": 9,
-        "skipped_done": 9,
-        "executed": 0,
-        "succeeded": 0,
+        "total": 8,
+        "skipped_done": 7,
+        "executed": 1,
+        "succeeded": 1,
         "failed": 0,
-        "reward_gained": 0,
+        "reward_gained": 1,
         "adapter": {
           "token_masked": "dc93****7a21",
           "signin": {
@@ -66,10 +66,16 @@
                 ]
               }
             ],
-            "already_signed": true,
-            "did_signin": false,
-            "activity_id": null,
-            "result": null,
+            "already_signed": false,
+            "did_signin": true,
+            "activity_id": "900001",
+            "result": {
+              "totalDays": 2,
+              "totalIntegral": 3,
+              "nextIntegral": 4,
+              "signInResult": true,
+              "failReason": null
+            },
             "errors": []
           },
           "skipped": [
@@ -114,6 +120,14 @@
               "reason": "unknown_task_type（可加 --all-types 尝试）"
             },
             {
+              "taskCode": "75dc2d16-dd46-4123-90a2-9e4c7219ae71",
+              "title": "看视频赚积分",
+              "taskType": 638,
+              "taskTypeName": "REWARD_VIDEO_2",
+              "awardNumber": 4,
+              "reason": "rewarded_video_needs_ad_sdk_callback（可加 --try-ad 仅尝试直接领奖）"
+            },
+            {
               "taskCode": "65e5fcfc-9ddd-4966-ab0c-0eb470f12d4e",
               "title": "刷微博赚设备券",
               "taskType": 643,
@@ -139,7 +153,15 @@
             }
           ],
           "rewards_claimed_points": 0,
-          "rewards": [],
+          "rewards": [
+            {
+              "taskCode": "c840f463-bbd8-4b87-bce5-a71a3675f115",
+              "title": "发帖送硬币",
+              "taskType": 644,
+              "rewardPoints": 0,
+              "rewards": []
+            }
+          ],
           "tasks_after": [
             {
               "taskCode": "c840f463-bbd8-4b87-bce5-a71a3675f115",
@@ -192,7 +214,7 @@
               "taskTypeName": "TYPE_605",
               "awardNumber": 2,
               "completedStatus": 1,
-              "completedFreq": 1,
+              "completedFreq": 0,
               "dailyTaskLimit": 1,
               "done": true
             },
@@ -225,7 +247,7 @@
               "taskTypeName": "TYPE_605",
               "awardNumber": 1,
               "completedStatus": 1,
-              "completedFreq": 1,
+              "completedFreq": 0,
               "dailyTaskLimit": 1,
               "done": true
             },
@@ -236,7 +258,7 @@
               "taskTypeName": "TYPE_605",
               "awardNumber": 2,
               "completedStatus": 1,
-              "completedFreq": 1,
+              "completedFreq": 0,
               "dailyTaskLimit": 1,
               "done": true
             },
@@ -257,10 +279,10 @@
               "taskType": 638,
               "taskTypeName": "REWARD_VIDEO_2",
               "awardNumber": 4,
-              "completedStatus": 1,
-              "completedFreq": 5,
+              "completedStatus": 0,
+              "completedFreq": 0,
               "dailyTaskLimit": 5,
-              "done": true
+              "done": false
             },
             {
               "taskCode": "65e5fcfc-9ddd-4966-ab0c-0eb470f12d4e",
@@ -330,11 +352,11 @@
             }
           ],
           "tasks_total": 17,
-          "tasks_done": 9,
-          "tasks_pending": 8,
+          "tasks_done": 8,
+          "tasks_pending": 9,
           "daily_stats": {
-            "dailyEarnIntegral": 30,
-            "dailyUnearnedIntegral": 26159,
+            "dailyEarnIntegral": 3,
+            "dailyUnearnedIntegral": 26186,
             "ratio": "5%",
             "horseRaceLamps": [
               "每月积分榜第1名获得全年免单权益",
@@ -347,15 +369,9 @@
       "alipay": {
         "ok": true,
         "channel": "alipay",
-        "executed": 1,
-        "succeeded": 0,
+        "executed": 2,
+        "succeeded": 1,
         "skipped": [
-          {
-            "taskCode": "01077405-3fff-4dca-9945-62ea75ec1c41",
-            "title": "养小企鹅赚积分",
-            "type": 605,
-            "reason": "done"
-          },
           {
             "taskCode": "8484171a-ac40-406a-abac-7090831a92e4",
             "title": "0.1元领大牌猫粮",
@@ -389,6 +405,13 @@
         ],
         "items": [
           {
+            "taskCode": "01077405-3fff-4dca-9945-62ea75ec1c41",
+            "title": "养小企鹅赚积分",
+            "type": 605,
+            "ok": true,
+            "result": true
+          },
+          {
             "taskCode": "9",
             "title": "看广告得积分",
             "type": 630,
@@ -398,16 +421,16 @@
         ]
       },
       "balance_after": {
-        "integral": 108,
-        "tokenCoin": 9644,
-        "cumulateIntegral": 52635
+        "integral": 64,
+        "tokenCoin": 9633,
+        "cumulateIntegral": 52665
       },
-      "integral_delta": 0,
-      "finished_at": "2026-12-24T17:20:34+08:00"
+      "integral_delta": 4,
+      "finished_at": "2026-12-25T14:00:09+08:00"
     }
   ],
   "proxy_configured": true,
   "proxy_source": "api",
-  "proxy_masked": "http://xmdl72e2:***@42.58.35.183:21724",
-  "egress_ip": "42.58.35.183"
+  "proxy_masked": "http://xmdl72e2:***@110.87.248.200:24397",
+  "egress_ip": "110.87.248.200"
 }
