@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generated_at": "2026-12-25T13:59:00+08:00",
+  "generated_at": "2026-12-26T13:52:20+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 1,
@@ -10,7 +10,7 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-25T13:59:04+08:00",
+      "started_at": "2026-12-26T13:52:24+08:00",
       "status": "ok",
       "ok": true,
       "acw_tc": true,
@@ -19,9 +19,9 @@
         "id": "1012099316619150228"
       },
       "balance_before": {
-        "integral": 60,
-        "tokenCoin": 9633,
-        "cumulateIntegral": 52665
+        "integral": 64,
+        "tokenCoin": 9581,
+        "cumulateIntegral": 52669
       },
       "runner": {
         "total": 8,
@@ -70,9 +70,9 @@
             "did_signin": true,
             "activity_id": "900001",
             "result": {
-              "totalDays": 2,
-              "totalIntegral": 3,
-              "nextIntegral": 4,
+              "totalDays": 3,
+              "totalIntegral": 4,
+              "nextIntegral": 5,
               "signInResult": true,
               "failReason": null
             },
@@ -355,8 +355,8 @@
           "tasks_done": 8,
           "tasks_pending": 9,
           "daily_stats": {
-            "dailyEarnIntegral": 3,
-            "dailyUnearnedIntegral": 26186,
+            "dailyEarnIntegral": 4,
+            "dailyUnearnedIntegral": 26185,
             "ratio": "5%",
             "horseRaceLamps": [
               "每月积分榜第1名获得全年免单权益",
@@ -421,16 +421,16 @@
         ]
       },
       "balance_after": {
-        "integral": 64,
-        "tokenCoin": 9633,
-        "cumulateIntegral": 52665
+        "integral": 69,
+        "tokenCoin": 9581,
+        "cumulateIntegral": 52669
       },
-      "integral_delta": 4,
-      "finished_at": "2026-12-25T14:00:09+08:00"
+      "integral_delta": 5,
+      "finished_at": "2026-12-26T13:53:09+08:00"
     }
   ],
   "proxy_configured": true,
   "proxy_source": "api",
-  "proxy_masked": "http://xmdl72e2:***@110.87.248.200:24397",
-  "egress_ip": "110.87.248.200"
+  "proxy_masked": "http://xmdl72e2:***@119.116.127.152:24364",
+  "egress_ip": "119.116.127.152"
 }
