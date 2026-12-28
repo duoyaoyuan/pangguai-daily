@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generated_at": "2026-12-27T13:44:16+08:00",
+  "generated_at": "2026-12-28T14:31:02+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 1,
@@ -10,7 +10,7 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-27T13:45:53+08:00",
+      "started_at": "2026-12-28T14:31:53+08:00",
       "status": "ok",
       "ok": true,
       "acw_tc": true,
@@ -19,17 +19,17 @@
         "id": "1012099316619150228"
       },
       "balance_before": {
-        "integral": 69,
-        "tokenCoin": 9575,
-        "cumulateIntegral": 52674
+        "integral": 83,
+        "tokenCoin": 9463,
+        "cumulateIntegral": 52680
       },
       "runner": {
         "total": 8,
         "skipped_done": 7,
         "executed": 1,
-        "succeeded": 1,
-        "failed": 0,
-        "reward_gained": 1,
+        "succeeded": 0,
+        "failed": 1,
+        "reward_gained": 0,
         "adapter": {
           "token_masked": "dc93****7a21",
           "signin": {
@@ -66,16 +66,10 @@
                 ]
               }
             ],
-            "already_signed": false,
-            "did_signin": true,
-            "activity_id": "900001",
-            "result": {
-              "totalDays": 4,
-              "totalIntegral": 5,
-              "nextIntegral": 8,
-              "signInResult": true,
-              "failReason": null
-            },
+            "already_signed": true,
+            "did_signin": false,
+            "activity_id": null,
+            "result": null,
             "errors": []
           },
           "skipped": [
@@ -153,15 +147,7 @@
             }
           ],
           "rewards_claimed_points": 0,
-          "rewards": [
-            {
-              "taskCode": "c840f463-bbd8-4b87-bce5-a71a3675f115",
-              "title": "发帖送硬币",
-              "taskType": 644,
-              "rewardPoints": 0,
-              "rewards": []
-            }
-          ],
+          "rewards": [],
           "tasks_after": [
             {
               "taskCode": "c840f463-bbd8-4b87-bce5-a71a3675f115",
@@ -169,10 +155,10 @@
               "taskType": 644,
               "taskTypeName": "SEND_POST_REWARD_COIN",
               "awardNumber": 1,
-              "completedStatus": 1,
-              "completedFreq": 1,
+              "completedStatus": 0,
+              "completedFreq": 0,
               "dailyTaskLimit": 1,
-              "done": true
+              "done": false
             },
             {
               "taskCode": "fe93d880-e3a8-4f50-85dc-59899f9e4a91",
@@ -352,11 +338,11 @@
             }
           ],
           "tasks_total": 17,
-          "tasks_done": 8,
-          "tasks_pending": 9,
+          "tasks_done": 7,
+          "tasks_pending": 10,
           "daily_stats": {
-            "dailyEarnIntegral": 5,
-            "dailyUnearnedIntegral": 26184,
+            "dailyEarnIntegral": 8,
+            "dailyUnearnedIntegral": 26181,
             "ratio": "5%",
             "horseRaceLamps": [
               "每月积分榜第1名获得全年免单权益",
@@ -421,17 +407,17 @@
         ]
       },
       "balance_after": {
-        "integral": 75,
-        "tokenCoin": 9575,
-        "cumulateIntegral": 52674
+        "integral": 84,
+        "tokenCoin": 9463,
+        "cumulateIntegral": 52680
       },
-      "integral_delta": 6,
-      "finished_at": "2026-12-27T13:50:34+08:00",
+      "integral_delta": 1,
+      "finished_at": "2026-12-28T14:34:26+08:00",
       "proxy_retries_used": 1
     }
   ],
   "proxy_configured": true,
   "proxy_source": "api",
-  "proxy_masked": "http://xmdl72e2:***@58.219.129.179:24417",
-  "egress_ip": "probe_failed"
+  "proxy_masked": "http://xmdl72e2:***@115.213.237.120:21159",
+  "egress_ip": "115.213.237.120"
 }
