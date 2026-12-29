@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generated_at": "2026-12-28T14:31:02+08:00",
+  "generated_at": "2026-12-29T15:06:15+08:00",
   "mode": "run",
   "accounts_total": 1,
   "accounts_ok": 1,
@@ -10,7 +10,7 @@
       "account": "9b8ec6869d",
       "token_masked": "dc9373...7a21",
       "phone_brand": "Xiaomi",
-      "started_at": "2026-12-28T14:31:53+08:00",
+      "started_at": "2026-12-29T15:06:29+08:00",
       "status": "ok",
       "ok": true,
       "acw_tc": true,
@@ -19,9 +19,9 @@
         "id": "1012099316619150228"
       },
       "balance_before": {
-        "integral": 83,
-        "tokenCoin": 9463,
-        "cumulateIntegral": 52680
+        "integral": 84,
+        "tokenCoin": 9439,
+        "cumulateIntegral": 52689
       },
       "runner": {
         "total": 8,
@@ -66,10 +66,16 @@
                 ]
               }
             ],
-            "already_signed": true,
-            "did_signin": false,
-            "activity_id": null,
-            "result": null,
+            "already_signed": false,
+            "did_signin": true,
+            "activity_id": "900001",
+            "result": {
+              "totalDays": 6,
+              "totalIntegral": 2,
+              "nextIntegral": 3,
+              "signInResult": true,
+              "failReason": null
+            },
             "errors": []
           },
           "skipped": [
@@ -107,7 +113,7 @@
             },
             {
               "taskCode": "bcf97925-b83d-4513-a663-58071b87c99c",
-              "title": "领美团外卖大额神券",
+              "title": "美团外卖下单返现金",
               "taskType": 604,
               "taskTypeName": "TYPE_604",
               "awardNumber": 0,
@@ -217,7 +223,7 @@
             },
             {
               "taskCode": "bcf97925-b83d-4513-a663-58071b87c99c",
-              "title": "领美团外卖大额神券",
+              "title": "美团外卖下单返现金",
               "taskType": 604,
               "taskTypeName": "TYPE_604",
               "awardNumber": 0,
@@ -341,8 +347,8 @@
           "tasks_done": 7,
           "tasks_pending": 10,
           "daily_stats": {
-            "dailyEarnIntegral": 8,
-            "dailyUnearnedIntegral": 26181,
+            "dailyEarnIntegral": 2,
+            "dailyUnearnedIntegral": 26187,
             "ratio": "5%",
             "horseRaceLamps": [
               "每月积分榜第1名获得全年免单权益",
@@ -407,17 +413,16 @@
         ]
       },
       "balance_after": {
-        "integral": 84,
-        "tokenCoin": 9463,
-        "cumulateIntegral": 52680
+        "integral": 87,
+        "tokenCoin": 9439,
+        "cumulateIntegral": 52689
       },
-      "integral_delta": 1,
-      "finished_at": "2026-12-28T14:34:26+08:00",
-      "proxy_retries_used": 1
+      "integral_delta": 3,
+      "finished_at": "2026-12-29T15:09:12+08:00"
     }
   ],
   "proxy_configured": true,
   "proxy_source": "api",
-  "proxy_masked": "http://xmdl72e2:***@115.213.237.120:21159",
-  "egress_ip": "115.213.237.120"
+  "proxy_masked": "http://xmdl72e2:***@117.57.71.11:21926",
+  "egress_ip": "117.57.71.11"
 }
